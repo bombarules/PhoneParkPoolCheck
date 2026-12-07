@@ -12,7 +12,7 @@ Then open it from the home screen and allow Location. GPS needs https, which Git
 Parks: all 79 parks and pools, nearest first with distance and days since the last visit (red after 14 days),
 search and filters, GPS "You're at ... Check in?" and "Did you leave?" prompts (or Auto mode), report issue (with photos from the camera or gallery, shrunk to about 300 KB each),
 safety check, visit note, snow depth, check out, Storm mode (parks left, nearest first), Recent (with delete),
-Send to ParkUniverse (same requests as the T-Deck), CSV files.
+Sync with ParkUniverse (sends check-ins to the storm run and issues to Field Reports, then gets renamed parks, new parks and places, moved pins and assets, like the T-Deck's Sync), CSV files.
 Pools: board of the 7 pools with status, chlorine and pH colour-coded by your ranges and "Test due",
 readings, status, opening checks, log, filter and flow (backwash due), water balance (LSI), bather count,
 incident clocks (CDC times), dose calculator, pool size, weather hold with strike-again clock, today's report, CSV files, settings.
@@ -20,7 +20,7 @@ incident clocks (CDC times), dose calculator, pool size, weather hold with strik
 CSV files have the same columns as the T-Deck's /parks and /pools files.
 
 ## Not on the phone version
-LoRa team alerts and radio test (phones have no LoRa radio), assets mapping, Get updates from ParkUniverse,
+LoRa team alerts and radio test (phones have no LoRa radio), mapping new assets,
 Pool Check's parts trays / 3D plant rooms / backwash steps, chemical stock, maintenance jobs, guard rotation,
 the one-tap Pool Check send to Park Universe, and the beeper (the phone vibrates instead, where it can).
 

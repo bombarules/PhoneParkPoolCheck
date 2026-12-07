@@ -130,6 +130,7 @@ pre.rep{white-space:pre-wrap;background:var(--card);padding:12px;border-radius:1
 const SITES = [["Splash Landing","Pool",0.0,0.0,0,78],["Aviator","Pool",39.758213,-104.890405,0,69],["F-15","Pool",39.758213,-104.868047,0,40],["Jet Stream","Pool",39.764754,-104.870739,0,30],["Puddle Jumper","Pool",39.75444,-104.886651,0,73],["Maverick","Pool",0.0,0.0,0,79],["Runway 35","Pool",39.764503,-104.877838,0,52],["Central Park","Large park",39.761358,-104.881755,1,50],["Spectator Park","Large park",39.756955,-104.874411,1,47],["Observation Point","Large park",39.803722,-104.868699,1,7],["Runway 35 Sport Field","Sports field",39.764503,-104.877838,1,53],["F54 Sports Field & Park","Sports field",39.801563,-104.873688,1,8],["Puddle Jumper West Field","Sports field",39.75444,-104.886651,1,74],["Jet Stream East Field","Sports field",39.764754,-104.870739,1,31],["F-15 East Field","Sports field",39.758213,-104.868047,1,39],["Aviator West Field","Sports field",39.758213,-104.890405,0,68],["Aviator East Field","Sports field",39.757836,-104.889589,1,70],["Central Park Pavilion","Water feature",39.7601,-104.880368,0,49],["Conservatory Green Plaza","Water feature",39.788565,-104.887712,0,24],["Beeler Park & Plaza","Water feature",39.8,-104.88194,0,11],["West Crescent","Water feature",39.759282,-104.898891,0,64],["Buffalo Wallow","Water feature",39.796804,-104.892526,0,17],["Conservatory Green & Amphitheater","Amphitheater",39.785986,-104.880694,0,29],["Founders' Green & Amphitheater","Amphitheater",39.759157,-104.895464,0,62],["Pizza Park","Picnic",39.793093,-104.880858,0,26],["Willow Bark Dog Park","Dog park",39.795546,-104.883387,0,12],["Mews 1","Small park",39.763685,-104.89065,0,60],["Mews 2","Small park",39.763685,-104.889018,0,57],["Mews 3","Small park",39.763685,-104.891955,0,61],["Mews 4","Small park",39.763496,-104.888446,0,56],["Mews 5","Small park",39.762804,-104.89065,0,59],["Mews 6","Small park",39.762804,-104.889099,0,58],["Summer Park","Small park",39.760981,-104.86976,1,37],["Autumn Park","Small park",39.761861,-104.870984,0,36],["Winter Park","Small park",39.763496,-104.870902,0,32],["Spring Park","Small park",39.760981,-104.875227,0,35],["Arc Park","Small park",39.758213,-104.869189,1,38],["Square Park","Small park",39.758339,-104.867639,0,41],["Terra Park","Small park",39.758276,-104.888691,0,71],["Measurement Park","Small park",39.758339,-104.893098,0,67],["35th Drive & Wabash Street Park","Small park",39.764628,-104.883877,1,54],["Charleston A Park","Small park",39.763622,-104.885835,0,55],["Charleston B Park","Small park",39.763622,-104.880531,0,51],["Charleston C Park","Small park",39.763874,-104.872698,0,33],["Arrowhead Park","Small park",39.764628,-104.874003,0,34],["Cherry Pie Park","Small park",39.757773,-104.862579,0,43],["Rumble Park","Small park",39.758025,-104.864211,0,42],["Sail Park","Small park",39.757396,-104.877675,0,48],["Heritage Park","Small park",39.755509,-104.883387,0,72],["Harvest Park","Small park",39.756452,-104.894403,1,65],["Constellation Park","Small park",39.750477,-104.889915,0,76],["Bouquet Park","Small park",39.757207,-104.892363,0,66],["Song Bird Park","Small park",39.754565,-104.89016,0,75],["24th Ave. Park","Small park",39.754943,-104.872698,0,46],["Fred Thomas Park","Small park",39.753622,-104.899299,1,77],["MLK Park","Small park",39.7601,-104.896525,0,63],["Aurora Park (Fulton St)","Small park",39.75532,-104.865027,1,44],["Aurora Park (Elmira St)","Small park",39.755069,-104.867883,1,45],["Green Links","Small park",39.789886,-104.890568,0,23],["Valencia Street Parkway","Small park",39.789383,-104.8922,0,21],["Spinning Spokes Parklet","Small park",39.790766,-104.887059,0,25],["Prairie Basin Park","Small park",39.792213,-104.895464,0,19],["Boston Street Garden","Small park",39.791584,-104.89628,0,20],["Wicker Park","Small park",39.792213,-104.879715,1,28],["Lilac Lane Passageway","Small park",39.793785,-104.880286,0,27],["Cottonwood Gallery","Small park",39.794288,-104.886651,1,14],["Quilted Garden Park","Small park",39.796427,-104.888691,1,15],["Prairie Meadows Park","Small park",39.795357,-104.890568,1,16],["Sandhills Prairie Park","Small park",39.796301,-104.885427,0,13],["Uplands Park","Small park",39.791332,-104.890568,0,22],["Willow Basin Park","Small park",39.799131,-104.894811,0,18],["Beeler Street Parkway","Small park",39.802276,-104.882,0,10],["Cottonwood Clearing Park","Small park",39.804411,-104.882206,0,4],["Pea Pod Park","Small park",39.80535,-104.878473,0,6],["59th Place Parkway","Small park",39.804603,-104.87947,0,5],["Lifted Meadow Park","Small park",39.80258,-104.879404,0,9],["Rolling Bluff Park","Small park",39.806746,-104.87939,1,3],["Front Porch Park","Small park",39.808757,-104.881858,0,2],["North Prairie Basin","Small park",39.811081,-104.881755,0,1]].map(r => ({name: r[0], type: r[1], lat: r[2], lon: r[3], play: r[4], route: r[5]}));
 const POOLS = [["Splash Landing","splash-landing","Splash"],["Aviator","aviator","Aviator"],["F-15","f-15","F-15"],["Jet Stream","jet-stream","Jet Strm"],["Puddle Jumper","puddle-jumper","Puddle J"],["Maverick","maverick","Maverick"],["Runway 35","runway-35","Runway 35"]]
   .map(p => { const s = SITES.find(x => x.name === p[0] && x.type === 'Pool'); return {name: p[0], id: p[1], short: p[2], lat: s ? s.lat : 0, lon: s ? s.lon : 0}; });
+const BUILT = SITES.map(x => Object.assign({}, x));
 const ISSUES = ["Trash full", "Graffiti", "Broken bench", "Leak", "Light out", "Dog waste", "Other"];
 const CHECKS = ["Playgrounds", "Gates & fences", "Trash: Homeless", "Trash: Public", "Pool heat"];
 const OVERDUE_DAYS = 14, ARRIVE_GUESS = 90, ARRIVE_LEARNED = 45, LEAVE_M = 220, ARRIVE_HOLD = 20000, LEAVE_HOLD = 60000;
@@ -153,6 +154,7 @@ const LOGTYPES = ["Note", "Incident", "Rescue", "First aid", "Maintenance", "Che
 const TASKS = ["Water clear, main drain visible", "Chemistry tested and logged", "Rescue tubes and backboard in place", "Gates, deck and drains clear", "Emergency phone tested", "First aid kit stocked"];
 const INC = [{n: "Formed stool", ppm: 2, sec: 25 * 60}, {n: "Diarrheal", ppm: 20, sec: 12 * 3600 + 45 * 60}, {n: "Vomit", ppm: 2, sec: 25 * 60}];
 const DOSES = ["Raise free chlorine", "Shock (breakpoint)", "Raise alkalinity", "Lower alkalinity", "Raise calcium"];
+const PUT = {"types":{"bench":"Bench","trash":"Trash can","dog":"Dog station","grill":"BBQ grill","bathroom":"Bathroom","firepit":"Fire pit","fountain":"Fountain","light":"Light","mailbox":"Mailbox","newspaper":"Newspaper box","table":"Picnic table","playground":"Playground","field":"Athletic field","sign":"Park sign","structure":"Structure","flowerpot":"Flower pot","bikerack":"Bike rack","goal":"Goal or hoop","fence":"Fence or gate","other":"Other","tree":"Tree","stump":"Stump","site":"Planting site","head":"Sprinkler head","backflow":"Backflow device","timer":"Timer clock","valve":"Zone valve","coupler":"Quick coupler","meter":"Water meter (MXU)","hosebib":"Hose bib","base":"Bases","bcage":"Portable cage","paint":"Field paint","chalk":"Chalk","dragscreen":"Drag screen","spikedrag":"Spike drag","rack":"Rack","tamper":"Tamper","paintmachine":"Paint machine","gear":"Other field gear","ramp":"Handicap ramp","smailbox":"Mailbox","entrance":"Entrance gate","exitgate":"Exit gate","steps":"Steps / stairs","icemelt":"Ice melt spot","shovel":"Other shovel spot","depth":"Snow depth"},"layers":{"assets":["Assets",["Good","Fair","Needs repair","Out of service"]],"trees":["Trees",["Good","Fair","Poor","Dead"]],"irrigation":["Irrigation",["Working","Needs repair","Leaking","Off"]],"fields":["Fields",["Good","Worn","Needs replacing","Missing"]],"snow":["Snow",["Active","Seasonal","Needs review","Retired"]]}};
 const PU_URL = "https://obfembzzqikqufuyniuc.supabase.co", PU_KEY = "sb_publishable_0V-jBlBehb8fOwx-W_A6pg_lejmjqxs";
 
 // ---------- Saved state (this phone's storage) ----------
@@ -263,8 +265,20 @@ function showPrompt(p) {
 function closePrompt() { prompt = null; $("promptBox").innerHTML = ""; }
 
 // ---------- Parks: visits, issues, checks ----------
+// ParkUniverse updates (Sync): renamed parks keep their old name as an alias; new parks and places go after the built-in ones.
+function applyPu() {
+  const curName = D.park.cur && SITES[D.park.cur.i] ? SITES[D.park.cur.i].name : "";
+  SITES.length = 0; BUILT.forEach(x => SITES.push(Object.assign({alias: ""}, x)));
+  const u = D.park.pu;
+  if (u) {
+    for (const k in u.ren || {}) if (SITES[k]) { SITES[k].alias = SITES[k].name; SITES[k].name = u.ren[k]; }
+    for (const x of u.extra || []) if (!SITES.some(y => y.name === x.name)) SITES.push({name: x.name, type: x.type, lat: x.lat, lon: x.lon, play: 0, route: 0, alias: ""});
+  }
+  if (curName) { const k = SITES.findIndex(y => y.name === curName || y.alias === curName); if (k >= 0) D.park.cur.i = k; }
+}
+applyPu();
 function lastVisits() { const m = {}; for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (iso && (!m[r[2]] || iso > m[r[2]])) m[r[2]] = iso; } return m; }
-function daysSince(map, name) { const iso = map[name]; return iso ? dayNum(stamp().iso) - dayNum(iso) : -1; }
+function daysSince(map, name) { const st = SITES.find(x => x.name === name), a = map[name] || "", b = st && st.alias ? map[st.alias] || "" : "", iso = a > b ? a : b; return iso ? dayNum(stamp().iso) - dayNum(iso) : -1; }
 function checkIn(kind, i, auto) {
   const t = Date.now(), s = stamp(t), st = kind === "park" ? D.park : D.pool;
   if (st.cur) { toast("Check out first", true); return; }
@@ -391,10 +405,68 @@ async function puReq(method, path, body, token, prefer) {
   const r = await fetch(PU_URL + path, {method, headers: h, body: body ? JSON.stringify(body) : undefined});
   const txt = await r.text(); let j = null; try { j = JSON.parse(txt); } catch (e) {} return {code: r.status, j};
 }
-async function puSend(email, pass) {
-  if (!D.park.queue.length) return "Nothing waiting to send";
-  let r = await puReq("POST", "/auth/v1/token?grant_type=password", {email, password: pass});
+const fixSlug = n => { let o = "", dash = false; for (const c of n) { if (/[A-Za-z0-9]/.test(c)) { if (dash) o += "-"; dash = false; o += c.toLowerCase(); } else dash = true; } return dash ? o + "-" : o; };
+// Same as the T-Deck's Sync: send waiting check-ins, then get parks (renames, new parks and places, moved pins) and assets
+async function puSync(email, pass) {
+  const r = await puReq("POST", "/auth/v1/token?grant_type=password", {email, password: pass});
   const token = r.j && r.j.access_token; if (r.code !== 200 || !token) throw new Error("Sign-in failed: check email and password");
+  let sent = 0, sendErr = "";
+  if (D.park.queue.length) { try { sent = await puSend(token); } catch (x) { sendErr = x.message; } }
+  let reps = 0, repErr = "";
+  if ((D.park.iq || []).length) { try { reps = await puSendIssues(token, r.j.user && r.j.user.id || ""); } catch (x) { repErr = x.message; } }
+  const got = await puGet(token);
+  D.park.puLast = Date.now(); save();
+  return (sendErr ? "Check-ins not sent: " + sendErr + ". " : sent ? `Sent ${sent} check-in${sent === 1 ? "" : "s"}. ` : "") + (repErr ? "Issues not all sent: " + repErr + ". " : reps ? `Sent ${reps} issue${reps === 1 ? "" : "s"} to Field Reports. ` : "") + `Got ${got.parks} parks, ${got.assets} assets.`;
+}
+async function puGet(token) {
+  const a = await puReq("GET", "/rest/v1/items?select=id,type,park,label,lat,lng,am:props-%3E%3Eam&deleted=eq.false&type=in.(parkfix,property)&lat=not.is.null&order=id", null, token);
+  if (a.code !== 200 || !Array.isArray(a.j)) throw new Error("Couldn't get the parks (" + a.code + ")");
+  const b = await puReq("GET", "/rest/v1/items?select=id,type,layer,park,label,cond,lat,lng,notes&deleted=eq.false&layer=not.in.(places,work,snow)&lat=not.is.null&order=id&limit=1000", null, token);
+  if (b.code !== 200 || !Array.isArray(b.j)) throw new Error("Couldn't get the assets (" + b.code + ")");
+  const ren = {}, extra = [], moved = [];
+  let parks = 0;
+  for (const it of a.j) {
+    const name = it.label || it.park || "", la = +it.lat, lo = +it.lng; if (!name || (!la && !lo)) continue;
+    let k = -1;
+    for (let i = 0; i < BUILT.length && k < 0; i++) {   // ParkUniverse calls the pools "<name> Pool"
+      const bn = BUILT[i].name, bp = BUILT[i].type === "Pool" ? bn + " Pool" : bn;
+      if (it.type === "parkfix" && (it.id === "fix-" + fixSlug(bn) || it.id === "fix-" + fixSlug(bp))) k = i;
+      else if (name === bn || name === bp || name === puName(bn)) k = i;
+    }
+    if (k >= 0 && name !== BUILT[k].name && name !== puName(BUILT[k].name) && name !== BUILT[k].name + " Pool") ren[k] = name;
+    if (k < 0) extra.push({name, type: it.type === "property" ? (it.am || "Place") : "Park", lat: la, lon: lo});
+    if (k >= 0) moved.push([k, la, lo]);
+    parks++;
+  }
+  D.park.pu = {ren, extra}; applyPu();
+  for (const [k, la, lo] of moved) { const sp = spotOf("park", k); if (!sp || dist(sp.lat, sp.lon, la, lo) > 10) D.park.learned[k] = [la, lo]; }
+  D.park.assets = b.j.map(x => [x.id, x.type, x.layer, x.park || "", x.label || "", x.cond || "", +x.lat, +x.lng, x.notes || ""]);
+  save(); return {parks, assets: D.park.assets.length};
+}
+// Issues go to ParkUniverse as Field Reports ("frrep" items), the same record the Field Reports app makes.
+// Field Reports hold one photo, inline: the first photo goes there (1200 px), the rest are listed in the notes.
+const FR_CAT = {"Trash full": ["Trash Cans", "Low"], "Graffiti": ["Graffiti", "Medium"], "Broken bench": ["Parks", "Medium"], "Leak": ["Water irrigation", "Medium"], "Light out": ["Electrical", "Medium"], "Dog waste": ["Parks", "Low"], "Other": ["Parks", "Medium"]};
+async function frPhoto(name) {
+  const r = await PH.get(name).catch(() => null); if (!r) return "";
+  const u = URL.createObjectURL(r.blob);
+  try { return await new Promise((ok, no) => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", .72)); }; im.onerror = no; im.src = u; }); }
+  finally { URL.revokeObjectURL(u); }
+}
+async function puSendIssues(token, uid) {
+  let n = 0;
+  for (const q of [...D.park.iq]) {
+    const cm = FR_CAT[q.issue] || FR_CAT.Other, loc = puName(q.site), title = (q.issue + (q.note ? ": " + q.note.split("\n")[0] : "")).slice(0, 70);
+    const photo = q.photos.length ? await frPhoto(q.photos[0]) : "";
+    const notes = [q.note, "From Park Pool Check (phone) by " + (D.name || "phone"), q.photos.length > 1 ? (q.photos.length - 1) + " more photo(s) on the phone: " + q.photos.slice(1).join(", ") : ""].filter(Boolean).join("\n");
+    const doc = {created: new Date(q.t).toISOString(), by: uid, cat: cm[0], title, pri: cm[1], loc, contractor: "", resp: "", cn: "", cc: "", cp: "", ce: "", notes, photo};
+    const row = {id: "fr_" + q.id, layer: "work", type: "frrep", park: loc, label: title.slice(0, 80), lat: q.lat, lng: q.lon, notes: null, props: {doc}, photo_count: 0, deleted: false, created_at: new Date(q.t).toISOString()};
+    const r = await puReq("POST", "/rest/v1/items", [row], token, "resolution=ignore-duplicates,return=minimal");
+    if (r.code < 200 || r.code >= 300) throw new Error("(" + r.code + ")");
+    D.park.iq = D.park.iq.filter(x => x.id !== q.id); save(); n++;
+  }
+  return n;
+}
+async function puSend(token) {
   const by = D.name || "phone"; let run = D.park.storm && D.park.storm.pu || "";
   if (!run) {
     r = await puReq("GET", "/rest/v1/items?select=id&type=eq.run&props-%3E%3Ekind=eq.storm&props-%3E%3Eended=is.null&deleted=eq.false&order=created_at.desc&limit=1", null, token);
@@ -415,7 +487,7 @@ async function puSend(email, pass) {
   });
   r = await puReq("POST", "/rest/v1/items", rows, token, "resolution=ignore-duplicates,return=minimal");
   if (r.code < 200 || r.code >= 300) throw new Error("Not sent (" + r.code + "): try again");
-  const n = rows.length; D.park.queue = []; save(); return n + " check-in" + (n === 1 ? "" : "s") + " sent";
+  const n = rows.length; D.park.queue = []; save(); return n;
 }
 
 // ---------- Views ----------
@@ -456,7 +528,7 @@ const V = {
     const rows = idx.map(i => {
       const s = SITES[i], dd = daysSince(lv, s.name), d = dTo("park", i), here = D.park.cur && D.park.cur.i === i;
       const pill = dd < 0 ? `<span class="pill bad">never</span>` : dd === 0 ? `<span class="pill ok">today</span>` : `<span class="pill ${dd > OVERDUE_DAYS ? "bad" : dd > 7 ? "warn" : ""}">${dd} d</span>`;
-      return `<button class="item" data-site="${i}"><div class="t"><div class="n">${here ? "● " : ""}${esc(s.name)}</div><div class="s">${esc(s.type)}${s.play ? " · playground" : ""} · route ${s.route}</div></div>${pill}<div class="dist">${fmtDist(d)}</div></button>`;
+      return `<button class="item" data-site="${i}"><div class="t"><div class="n">${here ? "● " : ""}${esc(s.name)}</div><div class="s">${esc(s.type)}${s.play ? " · playground" : ""}${s.route ? " · route " + s.route : ""}${s.alias ? " · was " + esc(s.alias) : ""}</div></div>${pill}<div class="dist">${fmtDist(d)}</div></button>`;
     }).join("");
     const over = SITES.filter(s => { const d = daysSince(lv, s.name); return d < 0 || d > OVERDUE_DAYS; }).length;
     return `${visitCard()}<input class="search" id="q" type="search" placeholder="Search ${SITES.length} parks and pools" value="${esc(q)}" autocomplete="off">
@@ -469,7 +541,7 @@ const V = {
     if (!st) return `<h2>Storm mode</h2><div class="card"><p>Start a storm to track a snow run: every park checked in since the start counts as done, the rest are listed nearest first.</p>
       <button class="btn pri full" data-a="stormStart">${ic("storm")}Start a storm</button></div>${puCard()}`;
     const done = new Set(); for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (!iso) continue; if (epochOf(iso, to24(r[1])) >= st.start - 6e4) done.add(r[2]); }
-    let left = SITES.map((s, i) => i).filter(i => SITES[i].type !== "Pool" && !done.has(SITES[i].name));
+    let left = SITES.map((s, i) => i).filter(i => SITES[i].type !== "Pool" && !done.has(SITES[i].name) && !(SITES[i].alias && done.has(SITES[i].alias)));
     const total = SITES.filter(s => s.type !== "Pool").length;
     left.sort((a, b) => { const x = dTo("park", a), y = dTo("park", b); return (x < 0 ? 1e12 : x) - (y < 0 ? 1e12 : y); });
     return `<h2>Storm: ${total - left.length} of ${total} done</h2><div class="small muted">Started ${esc(stamp(st.start).us)} ${esc(stamp(st.start).clock)}</div>
@@ -490,7 +562,7 @@ const V = {
     <div class="note">CSV columns match the T-Deck's /parks files and the tracker sheet. In Issues.csv the Photo column names each picture in the zip.</div>
     <h3>Settings</h3><div class="card"><label class="f">Your name (for ParkUniverse)<input id="sName" value="${esc(D.name)}" autocomplete="name"></label>
     <div class="pf"><div><b>Auto check-in</b><div class="small muted">Check in and out by GPS without asking (after 45 s near a park).</div></div><div class="seg"><button data-a="autoOff" class="${D.auto ? "" : "on"}">Ask</button><button data-a="autoOn" class="${D.auto ? "on" : ""}">Auto</button></div></div></div>
-    ${backupCard()}`;
+    ${puCard()}${backupCard()}`;
   },
   board() {
     const h = D.pool.hold;
@@ -547,7 +619,17 @@ const to24 = c => { const m = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(c || ""); if (!m) 
 function sortKey(e) { const r = e.r; return epochOf(isoFromUs(r[0]), to24(e.k === "checkins" ? r[3] || r[1] : r[1])); }
 function fileRow(k, name) { return `<div class="item"><div class="t"><div class="n">${name}</div><div class="s">${D.rows[k].length} row${D.rows[k].length === 1 ? "" : "s"}</div></div><button class="btn ghost" style="min-height:44px" data-dl="${k}|${name}">Save</button><button class="btn ghost" style="min-height:44px" data-sh="${k}|${name}">Share</button></div>`; }
 function backupCard() { return `<h3>Backup</h3><div class="card"><p class="small muted" style="margin-top:0">Everything lives on this phone only. Save a backup now and then, or after a busy day (it includes the photos). Restore it on a new phone.</p><div class="grid"><button class="btn" data-a="backup">${ic("file")}Save backup</button><label class="btn" style="cursor:pointer">${ic("file")}Restore<input type="file" id="restore" accept=".json,application/json" hidden></label></div></div>`; }
-function puCard() { const n = D.park.queue.length; return `<div class="card"><b>ParkUniverse</b><div class="small muted">${n} check-in${n === 1 ? "" : "s"} waiting to send.</div><button class="btn full" style="margin-top:10px" data-a="pu" ${n ? "" : "disabled"}>${ic("send")}Send to ParkUniverse</button></div>`; }
+// Assets from ParkUniverse at this park (by name, old name, or within 150 m of its spot)
+function assetList(i) {
+  const s = SITES[i], sp = spotOf("park", i), A0 = D.park.assets || [];
+  const here = A0.filter(a => a[3] === s.name || (s.alias && a[3] === s.alias) || a[3] === puName(s.name) || (!a[3] && sp && dist(sp.lat, sp.lon, a[6], a[7]) < 150));
+  if (!here.length) return D.park.puLast ? `<div class="note">No ParkUniverse assets at this park.</div>` : "";
+  const rank = a => { const L = PUT.layers[a[2]]; const k = L ? L[1].indexOf(a[5]) : -1; return k < 0 ? -1 : k; };
+  here.sort((x, y) => rank(y) - rank(x));
+  return `<h3>Assets here (${here.length})</h3><div class="list">${here.map(a => { const r = rank(a), d = pos ? dist(pos.lat, pos.lon, a[6], a[7]) : -1;
+    return `<div class="item"><div class="t"><div class="n">${esc(PUT.types[a[1]] || a[1])}${a[4] ? " · " + esc(a[4]) : ""}</div><div class="s">${esc((PUT.layers[a[2]] || [a[2]])[0])}${a[8] ? " · " + esc(a[8]) : ""}</div></div>${a[5] ? `<span class="pill ${r <= 0 ? "ok" : r === 1 ? "warn" : "bad"}">${esc(a[5])}</span>` : ""}<div class="dist">${fmtDist(d)}</div></div>`; }).join("")}</div>`;
+}
+function puCard() { const n = D.park.queue.length, u = D.park.pu, ni = (D.park.iq || []).length; return `<div class="card"><b>ParkUniverse</b><div class="small muted">${n} check-in${n === 1 ? "" : "s"} and ${ni} issue${ni === 1 ? "" : "s"} waiting to send. ${D.park.puLast ? "Last sync " + ago(D.park.puLast) + ": " + Object.keys(u.ren).length + " renamed, " + u.extra.length + " new parks and places, " + (D.park.assets || []).length + " assets." : "Not synced yet."}</div><button class="btn full" style="margin-top:10px" data-a="pu">${ic("send")}Sync with ParkUniverse</button></div>`; }
 function holdCard() { const h = D.pool.hold, l = holdLeft(); return `<div class="card hold"><div class="small">Weather hold · ${h.n} strike${h.n === 1 ? "" : "s"} · started ${stamp(h.start).clock}</div><div class="clock" id="holdClock">${l > 0 ? mmss(l) : "Clear"}</div><div class="small muted">${l > 0 ? "Pools stay closed until the clock runs out." : "No strikes for " + S().holdMin + " minutes. You can reopen."}</div><div class="grid"><button class="btn" data-a="strike">${ic("storm")}Strike again</button><button class="btn pri" data-a="holdEnd">End hold, reopen</button></div></div>`; }
 function poolVisitCard() { const c = D.pool.cur; if (!c) return ""; return `<div class="card visit"><div class="small">Checked in since ${esc(c.arrived)}</div><div class="big">${esc(POOLS[c.i].name)}</div><div class="grid"><button class="btn" data-pool="${c.i}">Open pool</button><button class="btn pri" data-a="pOut">${ic("door")}Check out</button></div></div>`; }
 
@@ -568,7 +650,8 @@ const SH = {
     return {title: s.name, html: () => `<div class="muted">${esc(s.type)}${s.play ? ", playground" : ""} · route ${s.route}</div>
       <div class="card"><div>Last visit: <b>${dd < 0 ? "never" : dd === 0 ? "today" : dd + " days ago"}</b></div>${d >= 0 ? `<div>Distance: <b>${fmtDist(d)}</b></div>` : ""}<div class="small muted">${sp ? (sp.learned ? "Spot learned from a check-in." : "Spot from the parks map.") : "No position yet: it's learned at your first check-in."}</div></div>
       ${here ? `<button class="btn full" data-a="close">You're checked in here</button>` : D.park.cur ? `<button class="btn full" disabled>Check out of ${esc(SITES[D.park.cur.i].name)} first</button>` : `<button class="btn pri full" data-a="in" data-i="${i}">${ic("pin")}Check in here</button>`}
-      ${sp ? `<a class="btn ghost full" style="margin-top:8px;text-decoration:none" href="https://maps.google.com/?q=${sp.lat},${sp.lon}" target="_blank" rel="noopener">Directions</a>` : ""}`};
+      ${sp ? `<a class="btn ghost full" style="margin-top:8px;text-decoration:none" href="https://maps.google.com/?q=${sp.lat},${sp.lon}" target="_blank" rel="noopener">Directions</a>` : ""}
+      ${assetList(i)}`};
   },
   photo(n) { return {title: "Photo", html: () => `<img class="photo-full" data-ph="${esc(n)}" alt="Issue photo"><div class="note">${esc(n)}</div><div class="grid" data-n="${esc(n)}"><button class="btn" data-a="phSave">Save</button><button class="btn" data-a="phShare">Share</button></div>`}; },
   issue() { return {title: "Report issue", photos: [], pick: 0, html() { return `<div class="list">${ISSUES.map((x, k) => `<label class="item"><input type="radio" name="iss" value="${k}" ${k === this.pick ? "checked" : ""} style="width:22px;height:22px">${esc(x)}</label>`).join("")}</div><label class="f">Note (optional)<textarea id="iNote">${esc(this.note || "")}</textarea></label>
@@ -583,7 +666,7 @@ const SH = {
   },
   note() { return {title: "Visit note", focus: 1, html: () => `<label class="f">Saved with this visit's check-in row<textarea id="vNote">${esc(D.park.cur.note)}</textarea></label><button class="btn pri full" style="margin-top:12px" data-a="noteSave">Save note</button>`}; },
   snow() { return {title: "Snow depth", focus: 1, html: () => `${fld("vSnow", "Inches", D.park.cur.snow)}<button class="btn pri full" style="margin-top:12px" data-a="snowSave">Save</button>`}; },
-  pu() { return {title: "Send to ParkUniverse", html: () => `<p class="muted">Signs in and sends ${D.park.queue.length} waiting check-in(s) to the open storm run, like the T-Deck's Send. Your password isn't saved.</p>${fld("puE", "Email", D.email, "email")}<label class="f">Password<input id="puP" type="password" autocomplete="current-password"></label><button class="btn pri full" style="margin-top:12px" data-a="puGo">${ic("send")}Send</button><div id="puMsg" class="note"></div>`}; },
+  pu() { return {title: "Sync with ParkUniverse", html: () => `<p class="muted">Signs in, sends ${D.park.queue.length} waiting check-in(s) to the open storm run and ${(D.park.iq || []).length} issue(s) to Field Reports, then gets park names, new parks and places, moved pins and assets, like the T-Deck's Sync. Your password isn't saved.</p>${fld("puE", "Email", D.email, "email")}<label class="f">Password<input id="puP" type="password" autocomplete="current-password"></label><button class="btn pri full" style="margin-top:12px" data-a="puGo">${ic("send")}Sync</button><div id="puMsg" class="note"></div>`}; },
   reading() { const L = latest(curPool) || {}; return {title: "Reading · " + POOLS[curPool].name, html: () => `<div class="two">${fld("rFc", "Free Cl (ppm)", "")}${fld("rCc", "Comb Cl (ppm)", "")}${fld("rPh", "pH", "")}${fld("rT", "Temp °F", "", "numeric")}</div><label class="f">Note<input id="rN"></label><div class="note">Last: FC ${fv(L.fc) || "–"}, CC ${fv(L.cc) || "–"}, pH ${fv(L.ph) || "–"}. Range FC ${fv(S().fcLo)}–${fv(S().fcHi)}, pH ${fv(S().phLo)}–${fv(S().phHi)}, CC under ${fv(S().ccMax)}.</div><div id="fErr" class="note c2"></div><button class="btn pri full" style="margin-top:12px" data-a="readSave">Save reading</button>`}; },
   status() { return {title: "Status · " + POOLS[curPool].name, html: () => `<div class="list">${[1, 0, 2].map(s => `<button class="item" data-st="${s}"><div class="t"><div class="n">${STAT[s]}</div></div>${pstat(curPool) === s ? `<span class="pill ok">now</span>` : ""}</button>`).join("")}</div><div class="note">Weather hold and incidents have their own buttons.</div>`}; },
   ptasks() { tickDay(); return {title: "Opening checks", html: () => { const t = D.pool.ticks[curPool] || []; return `${TASKS.map((x, k) => `<button class="tick ${t.includes(k) ? "on" : ""}" data-tk="${k}"><span class="box">${t.includes(k) ? "✓" : ""}</span>${esc(x)}</button>`).join("")}<button class="btn pri full" style="margin-top:12px" data-a="tasksSave">Save checks (${t.length} of ${TASKS.length})</button>`; }}; },
@@ -612,7 +695,10 @@ const A = {
       try { for (let n = 0; n < sheet.photos.length; n++) { const p = sheet.photos[n], name = `${slug(site)}_${s.iso}_${s.hm.replace(":", "")}_${slug(ISSUES[k])}_${n + 1}.jpg`;
           await PH.put({name, blob: p.blob, t: Date.now(), site, issue: ISSUES[k], lat: pos ? pos.lat : null, lon: pos ? pos.lon : null}); urlCache[name] = p.url; names.push(name); } }
       catch (x) { e.target.disabled = false; toast("Photos not saved: phone storage full?", true); return; } }
-    D.rows.issues.push([s.us, s.clock, site, ISSUES[k], "Open", "", names.join("; "), val("iNote").trim()]); save(); close();
+    const note = val("iNote").trim();
+    D.rows.issues.push([s.us, s.clock, site, ISSUES[k], "Open", "", names.join("; "), note]);
+    (D.park.iq = D.park.iq || []).push({id: "td" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), us: s.us, clock: s.clock, site, issue: ISSUES[k], note, photos: names, lat: pos ? pos.lat : null, lon: pos ? pos.lon : null});
+    save(); close();
     toast("Issue saved: " + ISSUES[k] + (names.length ? ", " + names.length + " photo" + (names.length === 1 ? "" : "s") : "")); render(); },
   checkSave() { const a = sheet.ans, fail = a.includes(2), s = stamp(); const r = [s.us, s.clock, SITES[D.park.cur.i].name, fail ? "Fail" : "Pass"]; for (let k = 0; k < 5; k++) r.push(k < a.length ? (a[k] === 2 ? "Fail" : "Pass") : ""); r.push(val("cNote").trim()); D.rows.checks.push(r); save(); close(); toast("Safety check saved: " + (fail ? "Fail" : "Pass")); render(); },
   noteSave() { D.park.cur.note = val("vNote").trim().replace(/\n/g, " "); save(); close(); toast("Note saved"); render(); },
@@ -620,8 +706,8 @@ const A = {
   stormStart() { const t = Date.now(); D.park.storm = {id: "run-" + t.toString(36) + Math.random().toString(36).slice(2, 7), start: t, pu: ""}; save(); toast("Storm started"); render(); },
   stormEnd(e) { if (!e.target.dataset.armed) { e.target.dataset.armed = 1; e.target.textContent = "Press again to end the storm"; return; } D.park.storm = null; save(); toast("Storm ended"); render(); },
   pu() { open(SH.pu()); },
-  async puGo(e) { const em = val("puE").trim(), pw = val("puP"); if (!em || !pw) { $("puMsg").textContent = "Enter email and password."; return; } D.email = em; save(); e.target.disabled = true; $("puMsg").textContent = "Sending…";
-    try { const m = await puSend(em, pw); close(); toast(m); render(); } catch (x) { $("puMsg").textContent = x.message && !/fetch/i.test(x.message) ? x.message : "No internet, or this page can't reach ParkUniverse."; e.target.disabled = false; } },
+  async puGo(e) { const em = val("puE").trim(), pw = val("puP"); if (!em || !pw) { $("puMsg").textContent = "Enter email and password."; return; } D.email = em; save(); e.target.disabled = true; $("puMsg").textContent = "Syncing…";
+    try { const m = await puSync(em, pw); close(); toast(m); render(); } catch (x) { if (/^Couldn't get/.test(x.message)) { D.park.queue.length || render(); } $("puMsg").textContent = x.message && !/fetch/i.test(x.message) ? x.message : "No internet, or this page can't reach ParkUniverse."; e.target.disabled = false; } },
   autoOn() { D.auto = true; save(); render(); }, autoOff() { D.auto = false; save(); render(); },
   paOn() { D.pool.autoAsk = true; save(); render(); }, paOff() { D.pool.autoAsk = false; save(); render(); },
   async backup() { let photos = []; try { photos = await Promise.all((await PH.all()).map(async r => ({name: r.name, t: r.t, site: r.site, issue: r.issue, lat: r.lat, lon: r.lon, jpg: await b64(r.blob)}))); } catch (e) {}
@@ -689,7 +775,7 @@ document.addEventListener("click", e => {
   if (d.site) return open(SH.site(+d.site));
   if (d.f) { filt = d.f; return render(); }
   if (d.pool) { curPool = +d.pool; return go("pool"); }
-  if (d.del) { if (!t.dataset.armed) { t.dataset.armed = 1; t.textContent = "Sure?"; return; } const [k, j] = d.del.split(":"); if (k === "issues") photoNames(D.rows[k][+j]).forEach(n => PH.del(n).catch(() => {})); D.rows[k].splice(+j, 1); save(); toast("Deleted"); return render(); }
+  if (d.del) { if (!t.dataset.armed) { t.dataset.armed = 1; t.textContent = "Sure?"; return; } const [k, j] = d.del.split(":"); if (k === "issues") { const r = D.rows[k][+j]; D.park.iq = (D.park.iq || []).filter(q => !(q.us === r[0] && q.clock === r[1] && q.site === r[2] && q.issue === r[3] && q.note === r[7])); } if (k === "issues") photoNames(D.rows[k][+j]).forEach(n => PH.del(n).catch(() => {})); D.rows[k].splice(+j, 1); save(); toast("Deleted"); return render(); }
   if (d.dl) { const [k, n] = d.dl.split("|"); return saveFile(n, csvOf(k)); }
   if (d.sh) { const [k, n] = d.sh.split("|"); return shareFile(n, csvOf(k)); }
   if (d.pf) { const [k, v] = d.pf.split(":"); sheet.ans[+k] = +v; return drawSheet(); }
