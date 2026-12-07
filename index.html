@@ -416,6 +416,7 @@ async function puSync(email, pass) {
   if ((D.park.iq || []).length) { try { reps = await puSendIssues(token, r.j.user && r.j.user.id || ""); } catch (x) { repErr = x.message; } }
   const got = await puGet(token);
   D.park.puLast = Date.now(); save();
+  if (/\b40[13]\b/.test(sendErr + repErr)) return "Not sent: your ParkUniverse login is a Viewer, which can only read. Ask an admin to make you an Editor. " + `Got ${got.parks} parks, ${got.assets} assets.`;
   return (sendErr ? "Check-ins not sent: " + sendErr + ". " : sent ? `Sent ${sent} check-in${sent === 1 ? "" : "s"}. ` : "") + (repErr ? "Issues not all sent: " + repErr + ". " : reps ? `Sent ${reps} issue${reps === 1 ? "" : "s"} to Field Reports. ` : "") + `Got ${got.parks} parks, ${got.assets} assets.`;
 }
 async function puGet(token) {
