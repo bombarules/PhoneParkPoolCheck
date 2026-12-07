@@ -277,6 +277,8 @@ function applyPu() {
   if (curName) { const k = SITES.findIndex(y => y.name === curName || y.alias === curName); if (k >= 0) D.park.cur.i = k; }
 }
 applyPu();
+if (!D.park.cqInit) { D.park.cq = (D.park.cq || []).concat(D.rows.checks.map(r => ({t: epochOf(isoFromUs(r[0]), to24Early(r[1])) || Date.now(), row: r.slice()}))); D.park.cqInit = 1; save(); }
+function to24Early(c) { const m = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(c || ""); if (!m) return "00:00"; let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return String(h).padStart(2, "0") + ":" + m[2]; }
 function lastVisits() { const m = {}; for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (iso && (!m[r[2]] || iso > m[r[2]])) m[r[2]] = iso; } return m; }
 function daysSince(map, name) { const st = SITES.find(x => x.name === name), a = map[name] || "", b = st && st.alias ? map[st.alias] || "" : "", iso = a > b ? a : b; return iso ? dayNum(stamp().iso) - dayNum(iso) : -1; }
 function checkIn(kind, i, auto) {
@@ -414,10 +416,14 @@ async function puSync(email, pass) {
   if (D.park.queue.length) { try { sent = await puSend(token); } catch (x) { sendErr = x.message; } }
   let reps = 0, repErr = "";
   if ((D.park.iq || []).length) { try { reps = await puSendIssues(token, r.j.user && r.j.user.id || ""); } catch (x) { repErr = x.message; } }
+  let chk = 0, chkErr = "", pins = 0;
+  if ((D.park.cq || []).length) { try { chk = await puSendChecks(token, r.j.user && r.j.user.id || ""); } catch (x) { chkErr = x.message; } }
   const got = await puGet(token);
+  try { pins = await puSendSpots(token); } catch (x) { chkErr = chkErr || x.message; }
   D.park.puLast = Date.now(); save();
+  repErr += chkErr ? " " + chkErr : "";
   if (/\b40[13]\b/.test(sendErr + repErr)) return "Not sent: your ParkUniverse login is a Viewer, which can only read. Ask an admin to make you an Editor. " + `Got ${got.parks} parks, ${got.assets} assets.`;
-  return (sendErr ? "Check-ins not sent: " + sendErr + ". " : sent ? `Sent ${sent} check-in${sent === 1 ? "" : "s"}. ` : "") + (repErr ? "Issues not all sent: " + repErr + ". " : reps ? `Sent ${reps} issue${reps === 1 ? "" : "s"} to Field Reports. ` : "") + `Got ${got.parks} parks, ${got.assets} assets.`;
+  return (sendErr ? "Check-ins not sent: " + sendErr + ". " : sent ? `Sent ${sent} check-in${sent === 1 ? "" : "s"}. ` : "") + (repErr ? "Issues not all sent: " + repErr + ". " : reps ? `Sent ${reps} issue${reps === 1 ? "" : "s"} to Field Reports. ` : "") + (chk ? `Sent ${chk} safety check${chk === 1 ? "" : "s"}. ` : "") + (pins ? `Added ${pins} park pin${pins === 1 ? "" : "s"}. ` : "") + `Got ${got.parks} parks, ${got.assets} assets.`;
 }
 async function puGet(token) {
   const a = await puReq("GET", "/rest/v1/items?select=id,type,park,label,lat,lng,am:props-%3E%3Eam&deleted=eq.false&type=in.(parkfix,property)&lat=not.is.null&order=id", null, token);
@@ -439,7 +445,7 @@ async function puGet(token) {
     if (k >= 0) moved.push([k, la, lo]);
     parks++;
   }
-  D.park.pu = {ren, extra}; applyPu();
+  D.park.pu = {ren, extra}; D.park.pinned = moved.map(m => m[0]); applyPu();
   for (const [k, la, lo] of moved) { const sp = spotOf("park", k); if (!sp || dist(sp.lat, sp.lon, la, lo) > 10) D.park.learned[k] = [la, lo]; }
   D.park.assets = b.j.map(x => [x.id, x.type, x.layer, x.park || "", x.label || "", x.cond || "", +x.lat, +x.lng, x.notes || ""]);
   save(); return {parks, assets: D.park.assets.length};
@@ -458,14 +464,52 @@ async function puSendIssues(token, uid) {
   for (const q of [...D.park.iq]) {
     const cm = FR_CAT[q.issue] || FR_CAT.Other, loc = puName(q.site), title = (q.issue + (q.note ? ": " + q.note.split("\n")[0] : "")).slice(0, 70);
     const photo = q.photos.length ? await frPhoto(q.photos[0]) : "";
-    const notes = [q.note, "From Park Pool Check (phone) by " + (D.name || "phone"), q.photos.length > 1 ? (q.photos.length - 1) + " more photo(s) on the phone: " + q.photos.slice(1).join(", ") : ""].filter(Boolean).join("\n");
+    const notes = [q.note, "From Park Pool Check (phone) by " + (D.name || "phone"), q.photos.length > 1 ? "All " + q.photos.length + " photos are saved with this report in ParkUniverse's photos." : ""].filter(Boolean).join("\n");
     const doc = {created: new Date(q.t).toISOString(), by: uid, cat: cm[0], title, pri: cm[1], loc, contractor: "", resp: "", cn: "", cc: "", cp: "", ce: "", notes, photo};
-    const row = {id: "fr_" + q.id, layer: "work", type: "frrep", park: loc, label: title.slice(0, 80), lat: q.lat, lng: q.lon, notes: null, props: {doc}, photo_count: 0, deleted: false, created_at: new Date(q.t).toISOString()};
+    const fid = "fr_" + q.id; let pc = 0;
+    for (let k = 0; k < q.photos.length; k++) { const pr = await PH.get(q.photos[k]).catch(() => null); if (!pr) continue;
+      const pid = q.id + "-" + (k + 1), path = fid + "/" + pid + ".jpg";
+      const up = await fetch(PU_URL + "/storage/v1/object/pu-photos/" + path, {method: "POST", headers: {apikey: PU_KEY, Authorization: "Bearer " + token, "Content-Type": "image/jpeg", "x-upsert": "true"}, body: pr.blob});
+      if (!up.ok) throw new Error("photo (" + up.status + ")");
+      const pw = await puReq("POST", "/rest/v1/photos", [{id: pid, item_id: fid, path, taken_at: new Date(pr.t || q.t).toISOString(), lat: q.lat, lng: q.lon, acc: null}], token, "resolution=merge-duplicates,return=minimal");
+      if (pw.code < 200 || pw.code >= 300) throw new Error("photo (" + pw.code + ")"); pc++; }
+    const row = {id: fid, layer: "work", type: "frrep", park: loc, label: title.slice(0, 80), lat: q.lat, lng: q.lon, notes: null, props: {doc}, photo_count: pc, last_photo: pc ? new Date(q.t).toISOString() : null, deleted: false, created_at: new Date(q.t).toISOString()};
     const r = await puReq("POST", "/rest/v1/items", [row], token, "resolution=ignore-duplicates,return=minimal");
     if (r.code < 200 || r.code >= 300) throw new Error("(" + r.code + ")");
     D.park.iq = D.park.iq.filter(x => x.id !== q.id); save(); n++;
   }
   return n;
+}
+// Safety checks: every check is kept as a check-off record (run "safety"); a check with any Fail also becomes a Field Report.
+const SAFE_CAT = {"Playgrounds": "Playground", "Gates & fences": "Security", "Trash: Homeless": "Homeless", "Trash: Public": "Trash Cans", "Pool heat": "Pools"};
+async function puSendChecks(token, uid) {
+  let n = 0; const by = D.name || "phone";
+  for (const c of [...D.park.cq]) {
+    const r = c.row, park = puName(r[2]), slug = puSlug(park), items = {}, failed = [];
+    CHECKS.forEach((x, k) => { if (r[4 + k]) { items[x] = r[4 + k]; if (r[4 + k] === "Fail") failed.push(x); } });
+    const rows = [{id: "tk-safety-" + c.t.toString(36) + "-park_" + slug.replace(/-/g, "_"), layer: "work", type: "tick", park, notes: r[9] || null,
+      props: {run: "safety", item: "park:" + slug, by, t: c.t, source: "phone", safety: true, result: r[3], items, date: r[0], time: r[1]}}];
+    if (failed.length) { const title = ("Safety check failed: " + failed.join(", ")).slice(0, 70);
+      rows.push({id: "fr_sc" + c.t.toString(36) + slug.slice(0, 10), layer: "work", type: "frrep", park, label: title, notes: null, photo_count: 0, deleted: false, created_at: new Date(c.t).toISOString(),
+        props: {doc: {created: new Date(c.t).toISOString(), by: uid, cat: SAFE_CAT[failed[0]] || "Parks", title, pri: "High", loc: park, contractor: "", resp: "", cn: "", cc: "", cp: "", ce: "",
+          notes: [r[9], "Failed: " + failed.join(", ") + ". Passed: " + (Object.keys(items).filter(x => items[x] === "Pass").join(", ") || "none") + ".", "From a Park Pool Check safety check (phone) by " + by].filter(Boolean).join("\n"), photo: ""}}}); }
+    const w = await puReq("POST", "/rest/v1/items", rows, token, "resolution=ignore-duplicates,return=minimal");
+    if (w.code < 200 || w.code >= 300) throw new Error("Safety checks not sent (" + w.code + ")");
+    D.park.cq = D.park.cq.filter(x => x !== c); save(); n++;
+  }
+  return n;
+}
+// Learned spots: a park the phone has a GPS spot for, but that has no pin in ParkUniverse yet, gets one. Existing pins are never moved.
+async function puSendSpots(token) {
+  const pinned = new Set(D.park.pinned || []), rows = [];
+  if (!D.park.pinned) return 0;   // only after one Get, so we know which parks already have pins
+  for (const k in D.park.learned) { const i = +k; if (i >= BUILT.length || pinned.has(i)) continue;
+    const b = BUILT[i], name = b.type === "Pool" ? b.name + " Pool" : puName(b.name), L = D.park.learned[k];
+    rows.push({id: "fix-" + fixSlug(name), layer: "places", type: "parkfix", park: name, label: name, lat: L[0], lng: L[1], cond: "Good", notes: null, props: {source: "phone"}}); }
+  if (!rows.length) return 0;
+  const w = await puReq("POST", "/rest/v1/items", rows, token, "resolution=ignore-duplicates,return=minimal");
+  if (w.code < 200 || w.code >= 300) throw new Error("Pins not sent (" + w.code + ")");
+  return rows.length;
 }
 // Check-ins made during an open storm go on that storm's run (one tick per park, as the T-Deck does).
 // The rest are sent as visit check-offs ("tick" records on run "visits"): ParkUniverse keeps them but its storm screens ignore them.
@@ -632,7 +676,7 @@ function assetList(i) {
   return `<h3>Assets here (${here.length})</h3><div class="list">${here.map(a => { const r = rank(a), d = pos ? dist(pos.lat, pos.lon, a[6], a[7]) : -1;
     return `<div class="item"><div class="t"><div class="n">${esc(PUT.types[a[1]] || a[1])}${a[4] ? " · " + esc(a[4]) : ""}</div><div class="s">${esc((PUT.layers[a[2]] || [a[2]])[0])}${a[8] ? " · " + esc(a[8]) : ""}</div></div>${a[5] ? `<span class="pill ${r <= 0 ? "ok" : r === 1 ? "warn" : "bad"}">${esc(a[5])}</span>` : ""}<div class="dist">${fmtDist(d)}</div></div>`; }).join("")}</div>`;
 }
-function puCard() { const n = D.park.queue.length, u = D.park.pu, ni = (D.park.iq || []).length; return `<div class="card"><b>ParkUniverse</b><div class="small muted">${n} check-in${n === 1 ? "" : "s"} and ${ni} issue${ni === 1 ? "" : "s"} waiting to send. ${D.park.puLast ? "Last sync " + ago(D.park.puLast) + ": " + Object.keys(u.ren).length + " renamed, " + u.extra.length + " new parks and places, " + (D.park.assets || []).length + " assets." : "Not synced yet."}</div><button class="btn full" style="margin-top:10px" data-a="pu">${ic("send")}Sync with ParkUniverse</button></div>`; }
+function puCard() { const n = D.park.queue.length, u = D.park.pu, ni = (D.park.iq || []).length; return `<div class="card"><b>ParkUniverse</b><div class="small muted">${n} check-in${n === 1 ? "" : "s"}, ${ni} issue${ni === 1 ? "" : "s"} and ${(D.park.cq || []).length} safety check${(D.park.cq || []).length === 1 ? "" : "s"} waiting to send. ${D.park.puLast ? "Last sync " + ago(D.park.puLast) + ": " + Object.keys(u.ren).length + " renamed, " + u.extra.length + " new parks and places, " + (D.park.assets || []).length + " assets." : "Not synced yet."}</div><button class="btn full" style="margin-top:10px" data-a="pu">${ic("send")}Sync with ParkUniverse</button></div>`; }
 function holdCard() { const h = D.pool.hold, l = holdLeft(); return `<div class="card hold"><div class="small">Weather hold · ${h.n} strike${h.n === 1 ? "" : "s"} · started ${stamp(h.start).clock}</div><div class="clock" id="holdClock">${l > 0 ? mmss(l) : "Clear"}</div><div class="small muted">${l > 0 ? "Pools stay closed until the clock runs out." : "No strikes for " + S().holdMin + " minutes. You can reopen."}</div><div class="grid"><button class="btn" data-a="strike">${ic("storm")}Strike again</button><button class="btn pri" data-a="holdEnd">End hold, reopen</button></div></div>`; }
 function poolVisitCard() { const c = D.pool.cur; if (!c) return ""; return `<div class="card visit"><div class="small">Checked in since ${esc(c.arrived)}</div><div class="big">${esc(POOLS[c.i].name)}</div><div class="grid"><button class="btn" data-pool="${c.i}">Open pool</button><button class="btn pri" data-a="pOut">${ic("door")}Check out</button></div></div>`; }
 
@@ -703,7 +747,7 @@ const A = {
     (D.park.iq = D.park.iq || []).push({id: "td" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), us: s.us, clock: s.clock, site, issue: ISSUES[k], note, photos: names, lat: pos ? pos.lat : null, lon: pos ? pos.lon : null});
     save(); close();
     toast("Issue saved: " + ISSUES[k] + (names.length ? ", " + names.length + " photo" + (names.length === 1 ? "" : "s") : "")); render(); },
-  checkSave() { const a = sheet.ans, fail = a.includes(2), s = stamp(); const r = [s.us, s.clock, SITES[D.park.cur.i].name, fail ? "Fail" : "Pass"]; for (let k = 0; k < 5; k++) r.push(k < a.length ? (a[k] === 2 ? "Fail" : "Pass") : ""); r.push(val("cNote").trim()); D.rows.checks.push(r); save(); close(); toast("Safety check saved: " + (fail ? "Fail" : "Pass")); render(); },
+  checkSave() { const a = sheet.ans, fail = a.includes(2), s = stamp(); const r = [s.us, s.clock, SITES[D.park.cur.i].name, fail ? "Fail" : "Pass"]; for (let k = 0; k < 5; k++) r.push(k < a.length ? (a[k] === 2 ? "Fail" : "Pass") : ""); r.push(val("cNote").trim()); D.rows.checks.push(r); (D.park.cq = D.park.cq || []).push({t: Date.now(), row: r.slice()}); save(); close(); toast("Safety check saved: " + (fail ? "Fail" : "Pass")); render(); },
   noteSave() { D.park.cur.note = val("vNote").trim().replace(/\n/g, " "); save(); close(); toast("Note saved"); render(); },
   snowSave() { const v = val("vSnow").trim(); if (v && !/^\d{1,3}(\.\d+)?$/.test(v)) { toast("Snow depth: a number like 6 or 6.5", true); return; } D.park.cur.snow = v; save(); close(); toast(v ? "Snow depth " + v + " in" : "Snow depth cleared"); render(); },
   stormStart() { const t = Date.now(); D.park.storm = {id: "run-" + t.toString(36) + Math.random().toString(36).slice(2, 7), start: t, pu: ""}; save(); toast("Storm started"); render(); },
