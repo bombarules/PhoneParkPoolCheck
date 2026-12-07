@@ -2,18 +2,11 @@
 
 A phone web app with Park Check and Pool Check. No app store: open it in the phone's browser and add it to the home screen.
 
-## Put it on your phone (once, about 5 minutes)
-GPS on a phone only works for pages served over https, so the folder needs a home on the web:
-Live at https://bombarules.github.io/PhoneParkPoolCheck/ (GitHub Pages, from the gh-pages branch).
-
-Other ways to host it, if ever needed:
-1. On a computer, go to https://app.netlify.com/drop (free; sign up with email or GitHub).
-2. Drag this whole ParkPoolCheck-phone folder onto the page. You get a link like https://something.netlify.app
-3. Open that link on your phone.
-   - iPhone (Safari): Share > Add to Home Screen.
-   - Android (Chrome): menu > Add to Home screen / Install app.
-4. Open it from the home screen and allow Location when asked.
-(GitHub Pages or any https web host works the same way: upload the files as they are.)
+## Put it on your phone
+Open **https://bombarules.github.io/PhoneParkPoolCheck/** on the phone (GitHub Pages serves this repo).
+- iPhone (Safari): Share > Add to Home Screen.
+- Android (Chrome): menu > Add to Home screen / Install app.
+Then open it from the home screen and allow Location. GPS needs https, which GitHub Pages gives.
 
 ## What it does
 Parks: all 79 parks and pools, nearest first with distance and days since the last visit (red after 14 days),
