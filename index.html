@@ -467,24 +467,26 @@ async function puSendIssues(token, uid) {
   }
   return n;
 }
+// Check-ins made during an open storm go on that storm's run (one tick per park, as the T-Deck does).
+// The rest are sent as visit check-offs ("tick" records on run "visits"): ParkUniverse keeps them but its storm screens ignore them.
 async function puSend(token) {
-  const by = D.name || "phone"; let run = D.park.storm && D.park.storm.pu || "";
+  const by = D.name || "phone"; let r, run = D.park.storm && D.park.storm.pu || "", started = D.park.storm ? D.park.storm.start : 0;
   if (!run) {
-    r = await puReq("GET", "/rest/v1/items?select=id&type=eq.run&props-%3E%3Ekind=eq.storm&props-%3E%3Eended=is.null&deleted=eq.false&order=created_at.desc&limit=1", null, token);
-    if (r.code === 200 && r.j && r.j[0]) run = r.j[0].id;
+    r = await puReq("GET", "/rest/v1/items?select=id,props&type=eq.run&props-%3E%3Ekind=eq.storm&props-%3E%3Eended=is.null&deleted=eq.false&order=created_at.desc&limit=1", null, token);
+    if (r.code === 200 && r.j && r.j[0]) { run = r.j[0].id; started = +(r.j[0].props || {}).started || started; }
     if (!run && D.park.storm) {
       r = await puReq("POST", "/rest/v1/items", [{id: D.park.storm.id, layer: "work", type: "run", props: {kind: "storm", by, started: D.park.storm.start, source: "phone"}}], token, "resolution=ignore-duplicates,return=minimal");
       if (r.code < 200 || r.code >= 300) throw new Error("Couldn't start the storm (" + r.code + ")");
       run = D.park.storm.id;
     }
-    if (!run) throw new Error("No storm open: start one in Storm");
-    if (D.park.storm) D.park.storm.pu = run;
+    if (run && D.park.storm) D.park.storm.pu = run;
   }
   const rows = D.park.queue.map(q => {
-    const park = puName(q[1]), slug = puSlug(park);
-    const props = {run, item: "park:" + slug, by, t: +q[0], source: "phone", arrived: q[2], left: q[3], minutes: +q[4] || 0};
+    const park = puName(q[1]), slug = puSlug(park), u = slug.replace(/-/g, "_"), t = +q[0], inStorm = run && t >= started - 6e4;
+    const props = {run: inStorm ? run : "visits", item: "park:" + slug, by, t, source: "phone", arrived: q[2], left: q[3], minutes: +q[4] || 0};
+    if (!inStorm) props.visit = true;
     if (/^\d+(\.\d+)?$/.test(q[5] || "")) props.snow_in = +q[5];
-    return {id: "tk-" + run + "-park_" + slug.replace(/-/g, "_"), layer: "work", type: "tick", park, notes: q[6] || null, props};
+    return {id: inStorm ? "tk-" + run + "-park_" + u : "tk-visit-" + t.toString(36) + "-park_" + u, layer: "work", type: "tick", park, notes: q[6] || null, props};
   });
   r = await puReq("POST", "/rest/v1/items", rows, token, "resolution=ignore-duplicates,return=minimal");
   if (r.code < 200 || r.code >= 300) throw new Error("Not sent (" + r.code + "): try again");
@@ -667,7 +669,7 @@ const SH = {
   },
   note() { return {title: "Visit note", focus: 1, html: () => `<label class="f">Saved with this visit's check-in row<textarea id="vNote">${esc(D.park.cur.note)}</textarea></label><button class="btn pri full" style="margin-top:12px" data-a="noteSave">Save note</button>`}; },
   snow() { return {title: "Snow depth", focus: 1, html: () => `${fld("vSnow", "Inches", D.park.cur.snow)}<button class="btn pri full" style="margin-top:12px" data-a="snowSave">Save</button>`}; },
-  pu() { return {title: "Sync with ParkUniverse", html: () => `<p class="muted">Signs in, sends ${D.park.queue.length} waiting check-in(s) to the open storm run and ${(D.park.iq || []).length} issue(s) to Field Reports, then gets park names, new parks and places, moved pins and assets, like the T-Deck's Sync. Your password isn't saved.</p>${fld("puE", "Email", D.email, "email")}<label class="f">Password<input id="puP" type="password" autocomplete="current-password"></label><button class="btn pri full" style="margin-top:12px" data-a="puGo">${ic("send")}Sync</button><div id="puMsg" class="note"></div>`}; },
+  pu() { return {title: "Sync with ParkUniverse", html: () => `<p class="muted">Signs in, sends ${D.park.queue.length} waiting check-in(s) (to the storm run if one is open) and ${(D.park.iq || []).length} issue(s) to Field Reports, then gets park names, new parks and places, moved pins and assets, like the T-Deck's Sync. Your password isn't saved.</p>${fld("puE", "Email", D.email, "email")}<label class="f">Password<input id="puP" type="password" autocomplete="current-password"></label><button class="btn pri full" style="margin-top:12px" data-a="puGo">${ic("send")}Sync</button><div id="puMsg" class="note"></div>`}; },
   reading() { const L = latest(curPool) || {}; return {title: "Reading · " + POOLS[curPool].name, html: () => `<div class="two">${fld("rFc", "Free Cl (ppm)", "")}${fld("rCc", "Comb Cl (ppm)", "")}${fld("rPh", "pH", "")}${fld("rT", "Temp °F", "", "numeric")}</div><label class="f">Note<input id="rN"></label><div class="note">Last: FC ${fv(L.fc) || "–"}, CC ${fv(L.cc) || "–"}, pH ${fv(L.ph) || "–"}. Range FC ${fv(S().fcLo)}–${fv(S().fcHi)}, pH ${fv(S().phLo)}–${fv(S().phHi)}, CC under ${fv(S().ccMax)}.</div><div id="fErr" class="note c2"></div><button class="btn pri full" style="margin-top:12px" data-a="readSave">Save reading</button>`}; },
   status() { return {title: "Status · " + POOLS[curPool].name, html: () => `<div class="list">${[1, 0, 2].map(s => `<button class="item" data-st="${s}"><div class="t"><div class="n">${STAT[s]}</div></div>${pstat(curPool) === s ? `<span class="pill ok">now</span>` : ""}</button>`).join("")}</div><div class="note">Weather hold and incidents have their own buttons.</div>`}; },
   ptasks() { tickDay(); return {title: "Opening checks", html: () => { const t = D.pool.ticks[curPool] || []; return `${TASKS.map((x, k) => `<button class="tick ${t.includes(k) ? "on" : ""}" data-tk="${k}"><span class="box">${t.includes(k) ? "✓" : ""}</span>${esc(x)}</button>`).join("")}<button class="btn pri full" style="margin-top:12px" data-a="tasksSave">Save checks (${t.length} of ${TASKS.length})</button>`; }}; },
