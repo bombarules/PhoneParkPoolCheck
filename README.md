@@ -10,7 +10,7 @@ Then open it from the home screen and allow Location. GPS needs https, which Git
 
 ## What it does
 Parks: all 79 parks and pools, nearest first with distance and days since the last visit (red after 14 days),
-search and filters, GPS "You're at ... Check in?" and "Did you leave?" prompts (or Auto mode), report issue,
+search and filters, GPS "You're at ... Check in?" and "Did you leave?" prompts (or Auto mode), report issue (with photos from the camera or gallery, shrunk to about 300 KB each),
 safety check, visit note, snow depth, check out, Storm mode (parks left, nearest first), Recent (with delete),
 Send to ParkUniverse (same requests as the T-Deck), CSV files.
 Pools: board of the 7 pools with status, chlorine and pH colour-coded by your ranges and "Test due",
@@ -25,6 +25,7 @@ Pool Check's parts trays / 3D plant rooms / backwash steps, chemical stock, main
 the one-tap Pool Check send to Park Universe, and the beeper (the phone vibrates instead, where it can).
 
 ## Your data
+Issue photos: More > Issue photos.zip (Save or Share). The Photo column in Issues.csv names each picture in the zip. Backups include the photos.
 Everything is saved in the phone's browser storage for that link. Use More > Save backup now and then;
 Restore loads it on another phone. Clearing the browser's website data deletes it.
 GPS prompts only run while the app is open on screen (a browser limit).
