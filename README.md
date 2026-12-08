@@ -29,3 +29,6 @@ Issue photos: More > Issue photos.zip (Save or Share). The Photo column in Issue
 Everything is saved in the phone's browser storage for that link. Use More > Save backup now and then;
 Restore loads it on another phone. Clearing the browser's website data deletes it.
 GPS prompts only run while the app is open on screen (a browser limit).
+
+## Clear after sync (v1.6)
+After a sync, check-ins, issues (and their photos) and safety checks that ParkUniverse confirmed are removed from the phone. Anything that failed stays and is sent next time. Check-ins during an open storm stay until the storm ends. Pools data is never touched. Turn it off under More > Clear after sync.

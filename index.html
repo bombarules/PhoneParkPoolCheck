@@ -279,7 +279,10 @@ function applyPu() {
 applyPu();
 if (!D.park.cqInit) { D.park.cq = (D.park.cq || []).concat(D.rows.checks.map(r => ({t: epochOf(isoFromUs(r[0]), to24Early(r[1])) || Date.now(), row: r.slice()}))); D.park.cqInit = 1; save(); }
 function to24Early(c) { const m = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(c || ""); if (!m) return "00:00"; let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return String(h).padStart(2, "0") + ":" + m[2]; }
-function lastVisits() { const m = {}; for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (iso && (!m[r[2]] || iso > m[r[2]])) m[r[2]] = iso; } return m; }
+// Records ParkUniverse has confirmed are marked here; "Clear after sync" deletes only those.
+const kCI = r => [r[0], r[1], r[2], r[3]].join("|"), kIS = r => [r[0], r[1], r[2], r[3], r[7]].join("|"), kSC = r => [r[0], r[1], r[2], r[3]].join("|");
+function sentMark(kind, key) { const S0 = D.park.sent = D.park.sent || {ci: {}, is: {}, sc: {}}; S0[kind][key] = 1; }
+function lastVisits() { const m = Object.assign({}, D.park.lastSeen || {}); for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (iso && (!m[r[2]] || iso > m[r[2]])) m[r[2]] = iso; } return m; }
 function daysSince(map, name) { const st = SITES.find(x => x.name === name), a = map[name] || "", b = st && st.alias ? map[st.alias] || "" : "", iso = a > b ? a : b; return iso ? dayNum(stamp().iso) - dayNum(iso) : -1; }
 function checkIn(kind, i, auto) {
   const t = Date.now(), s = stamp(t), st = kind === "park" ? D.park : D.pool;
@@ -296,7 +299,7 @@ function checkOut(kind, leftAt, auto) {
   if (kind === "park") {
     if (auto && c.auto && mins < 2 && !c.note && !c.snow) { st.cur = null; snooze["park" + c.i] = Date.now() + 18e5; save(); toast("Drove past " + name + ": not logged"); render(); return; }
     D.rows.checkins.push([c.us, c.arrived, name, s.clock, String(mins), c.note, "", "", c.snow]);
-    D.park.queue.push([String(t), name, c.arrived, s.clock, String(mins), c.snow, c.note, String(c.ts || t - mins * 6e4)]);
+    D.park.queue.push([String(t), name, c.arrived, s.clock, String(mins), c.snow, c.note, String(c.ts || t - mins * 6e4), c.us]);
   } else D.rows.visits.push([c.iso, c.arrived, name, s.hm, String(mins), D.pool.set.initials]);
   st.cur = null; snooze[kind + c.i] = Date.now() + 18e5; farSince = 0; closePrompt(); save(); buzz();
   toast("Checked out: " + name + (mins ? "  " + mins + " min" : ""));
@@ -424,9 +427,24 @@ async function puSync(email, pass) {
   const got = await puGet(token);
   try { pins = await puSendSpots(token); } catch (x) { chkErr = chkErr || x.message; }
   D.park.puLast = Date.now(); save();
+  const cleared = D.keepAfterSync ? 0 : await clearSynced();
   repErr += chkErr ? " " + chkErr : "";
   if (/\b40[13]\b/.test(sendErr + repErr)) return "Not sent: your ParkUniverse login is a Viewer, which can only read. Ask an admin to make you an Editor. " + `Got ${got.parks} parks, ${got.assets} assets.`;
-  return (sendErr ? "Check-ins not sent: " + sendErr + ". " : sent ? `Sent ${sent} check-in${sent === 1 ? "" : "s"}. ` : "") + (repErr ? "Issues not all sent: " + repErr + ". " : reps ? `Sent ${reps} issue${reps === 1 ? "" : "s"} to Field Reports. ` : "") + (chk ? `Sent ${chk} safety check${chk === 1 ? "" : "s"}. ` : "") + (pins ? `Added ${pins} park pin${pins === 1 ? "" : "s"}. ` : "") + `Got ${got.parks} parks, ${got.assets} assets.`;
+  return (sendErr ? "Check-ins not sent: " + sendErr + ". " : sent ? `Sent ${sent} check-in${sent === 1 ? "" : "s"}. ` : "") + (repErr ? "Issues not all sent: " + repErr + ". " : reps ? `Sent ${reps} issue${reps === 1 ? "" : "s"} to Field Reports. ` : "") + (chk ? `Sent ${chk} safety check${chk === 1 ? "" : "s"}. ` : "") + (pins ? `Added ${pins} park pin${pins === 1 ? "" : "s"}. ` : "") + `Got ${got.parks} parks, ${got.assets} assets.` + (cleared ? ` Cleared ${cleared} synced record${cleared === 1 ? "" : "s"} from the phone.` : "");
+}
+// Delete from the phone only what ParkUniverse confirmed. Check-ins during an open storm stay until it ends (Storm counts on them);
+// each park's last visit date is kept, so "days since" still works.
+async function clearSynced() {
+  const S0 = D.park.sent || {ci: {}, is: {}, sc: {}}, st = D.park.storm, ls = D.park.lastSeen = D.park.lastSeen || {}; let n = 0;
+  D.rows.checkins = D.rows.checkins.filter(r => {
+    if (!S0.ci[kCI(r)]) return true;
+    const iso = isoFromUs(r[0]); if (st && iso && epochOf(iso, to24(r[1])) >= st.start - 6e4) return true;
+    if (iso && (!ls[r[2]] || iso > ls[r[2]])) ls[r[2]] = iso; delete S0.ci[kCI(r)]; n++; return false; });
+  const gone = [];
+  D.rows.issues = D.rows.issues.filter(r => { if (!S0.is[kIS(r)]) return true; gone.push(...photoNames(r)); delete S0.is[kIS(r)]; n++; return false; });
+  D.rows.checks = D.rows.checks.filter(r => { if (!S0.sc[kSC(r)]) return true; delete S0.sc[kSC(r)]; n++; return false; });
+  for (const g of gone) { try { await PH.del(g); } catch (e) {} if (urlCache[g]) { URL.revokeObjectURL(urlCache[g]); delete urlCache[g]; } }
+  save(); return n;
 }
 async function puGet(token) {
   const a = await puReq("GET", "/rest/v1/items?select=id,type,park,label,lat,lng,am:props-%3E%3Eam&deleted=eq.false&type=in.(parkfix,property)&lat=not.is.null&order=id", null, token);
@@ -479,6 +497,7 @@ async function puSendIssues(token, uid) {
     const row = {id: fid, layer: "work", type: "frrep", park: loc, label: title.slice(0, 80), lat: q.lat, lng: q.lon, notes: null, props: {doc}, photo_count: pc, last_photo: pc ? new Date(q.t).toISOString() : null, deleted: false, created_at: new Date(q.t).toISOString()};
     const r = await puReq("POST", "/rest/v1/items", [row], token, "resolution=ignore-duplicates,return=minimal");
     if (r.code < 200 || r.code >= 300) throw new Error("(" + r.code + ")");
+    sentMark("is", [q.us, q.clock, q.site, q.issue, q.note].join("|"));
     D.park.iq = D.park.iq.filter(x => x.id !== q.id); save(); n++;
   }
   return n;
@@ -498,6 +517,7 @@ async function puSendChecks(token, uid) {
           notes: [r[9], "Failed: " + failed.join(", ") + ". Passed: " + (Object.keys(items).filter(x => items[x] === "Pass").join(", ") || "none") + ".", "From a Park Pool Check safety check (phone) by " + by].filter(Boolean).join("\n"), photo: ""}}}); }
     const w = await puReq("POST", "/rest/v1/items", rows, token, "resolution=ignore-duplicates,return=minimal");
     if (w.code < 200 || w.code >= 300) throw new Error("Safety checks not sent (" + w.code + ")");
+    sentMark("sc", kSC(r));
     D.park.cq = D.park.cq.filter(x => x !== c); save(); n++;
   }
   return n;
@@ -537,6 +557,7 @@ async function puBackfillVisits(token, who) {
     const w = await puReq("POST", "/rest/v1/items", rows.slice(k, k + 50), token, "resolution=ignore-duplicates,return=minimal");
     if (w.code < 200 || w.code >= 300) throw new Error("Check-in history not sent (" + w.code + ")");
   }
+  for (const r of D.rows.checkins) if (!waiting.has(r[2] + "|" + r[1] + "|" + r[3])) sentMark("ci", kCI(r));
   return rows.length;
 }
 async function puSend(token, who) {
@@ -563,6 +584,7 @@ async function puSend(token, who) {
   });
   r = await puReq("POST", "/rest/v1/items", rows, token, "resolution=ignore-duplicates,return=minimal");
   if (r.code < 200 || r.code >= 300) throw new Error("Not sent (" + r.code + "): try again");
+  D.park.queue.forEach(q => sentMark("ci", [q[8] || stamp(+q[7] || +q[0]).us, q[2], q[1], q[3]].join("|")));
   const n = D.park.queue.length; D.park.queue = []; save(); return n;
 }
 
@@ -637,7 +659,8 @@ const V = {
     <div class="item"><div class="t"><div class="n">Issue photos.zip</div><div class="s" id="phStat">…</div></div><button class="btn ghost" style="min-height:44px" data-a="zipSave">Save</button><button class="btn ghost" style="min-height:44px" data-a="zipShare">Share</button></div></div>
     <div class="note">CSV columns match the T-Deck's /parks files and the tracker sheet. In Issues.csv the Photo column names each picture in the zip.</div>
     <h3>Settings</h3><div class="card"><label class="f">Your name (for ParkUniverse)<input id="sName" value="${esc(D.name)}" autocomplete="name"></label>
-    <div class="pf"><div><b>Auto check-in</b><div class="small muted">Check in and out by GPS without asking (after 45 s near a park).</div></div><div class="seg"><button data-a="autoOff" class="${D.auto ? "" : "on"}">Ask</button><button data-a="autoOn" class="${D.auto ? "on" : ""}">Auto</button></div></div></div>
+    <div class="pf"><div><b>Auto check-in</b><div class="small muted">Check in and out by GPS without asking (after 45 s near a park).</div></div><div class="seg"><button data-a="autoOff" class="${D.auto ? "" : "on"}">Ask</button><button data-a="autoOn" class="${D.auto ? "on" : ""}">Auto</button></div></div>
+    <div class="pf"><div><b>Clear after sync</b><div class="small muted">Delete check-ins, issues (with photos) and safety checks from this phone once ParkUniverse has them. Anything not sent stays.</div></div><div class="seg"><button data-a="clrOn" class="${D.keepAfterSync ? "" : "on"}">On</button><button data-a="clrOff" class="${D.keepAfterSync ? "on" : ""}">Off</button></div></div></div>
     ${puCard()}${backupCard()}`;
   },
   board() {
@@ -784,7 +807,7 @@ const A = {
   pu() { open(SH.pu()); },
   async puGo(e) { const em = val("puE").trim(), pw = val("puP"); if (!em || !pw) { $("puMsg").textContent = "Enter email and password."; return; } D.email = em; save(); e.target.disabled = true; $("puMsg").textContent = "Syncing…";
     try { const m = await puSync(em, pw); close(); toast(m); render(); } catch (x) { if (/^Couldn't get/.test(x.message)) { D.park.queue.length || render(); } $("puMsg").textContent = x.message && !/fetch/i.test(x.message) ? x.message : "No internet, or this page can't reach ParkUniverse."; e.target.disabled = false; } },
-  autoOn() { D.auto = true; save(); render(); }, autoOff() { D.auto = false; save(); render(); },
+  autoOn() { D.auto = true; save(); render(); }, clrOn() { D.keepAfterSync = false; save(); render(); }, clrOff() { D.keepAfterSync = true; save(); render(); }, autoOff() { D.auto = false; save(); render(); },
   paOn() { D.pool.autoAsk = true; save(); render(); }, paOff() { D.pool.autoAsk = false; save(); render(); },
   async backup() { let photos = []; try { photos = await Promise.all((await PH.all()).map(async r => ({name: r.name, t: r.t, site: r.site, issue: r.issue, lat: r.lat, lon: r.lon, jpg: await b64(r.blob)}))); } catch (e) {}
     saveFile("ParkPoolCheck-backup-" + stamp().iso + ".json", JSON.stringify(Object.assign({}, D, {photos})), "application/json"); },
