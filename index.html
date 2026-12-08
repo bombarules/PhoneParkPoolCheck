@@ -447,9 +447,11 @@ async function clearSynced() {
     if (!S0.ci[kCI(r)]) return true;
     const iso = isoFromUs(r[0]); if (st && iso && epochOf(iso, to24(r[1])) >= st.start - 6e4) return true;
     if (iso && (!ls[r[2]] || iso > ls[r[2]])) ls[r[2]] = iso; n++; return false; });
+  // Issues and safety checks wait in a queue until ParkUniverse takes them, so a row that isn't waiting there was sent.
+  const iq = new Set((D.park.iq || []).map(q => [q.us, q.clock, q.site, q.issue, q.note].join("|"))), cq = new Set((D.park.cq || []).map(c => kSC(c.row)));
   const gone = [];
-  D.rows.issues = D.rows.issues.filter(r => { if (!S0.is[kIS(r)]) return true; gone.push(...photoNames(r)); n++; return false; });
-  D.rows.checks = D.rows.checks.filter(r => { if (!S0.sc[kSC(r)]) return true; n++; return false; });
+  D.rows.issues = D.rows.issues.filter(r => { if (iq.has(kIS(r)) || !(S0.is[kIS(r)] || D.park.sentInit)) return true; gone.push(...photoNames(r)); n++; return false; });
+  D.rows.checks = D.rows.checks.filter(r => { if (cq.has(kSC(r)) || !(S0.sc[kSC(r)] || D.park.sentInit)) return true; n++; return false; });
   D.rows.spots = D.rows.spots.filter(r => { if (!S0.sp[r[0]]) return true; n++; return false; });
   // Marks are dropped only after every row is checked, so identical rows all clear. Storm check-ins kept above keep their mark.
   const ci = {}; for (const r of D.rows.checkins) if (S0.ci[kCI(r)]) ci[kCI(r)] = 1;

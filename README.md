@@ -33,3 +33,4 @@ GPS prompts only run while the app is open on screen (a browser limit).
 ## Clear after sync (v1.6)
 After a sync, check-ins, issues (and their photos) and safety checks that ParkUniverse confirmed are removed from the phone. Anything that failed stays and is sent next time. Check-ins during an open storm stay until the storm ends. Pools data is never touched. Turn it off under More > Clear after sync.
 v1.7: issues and safety checks that were sent before v1.6 now clear too, and Learned spots.csv rows clear once every learned park has a pin in ParkUniverse (the GPS spots themselves stay on the phone for auto check-in).
+v1.8: any issue or safety check that isn't waiting in the send queue counts as sent and clears.
