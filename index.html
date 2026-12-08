@@ -296,7 +296,7 @@ function checkOut(kind, leftAt, auto) {
   if (kind === "park") {
     if (auto && c.auto && mins < 2 && !c.note && !c.snow) { st.cur = null; snooze["park" + c.i] = Date.now() + 18e5; save(); toast("Drove past " + name + ": not logged"); render(); return; }
     D.rows.checkins.push([c.us, c.arrived, name, s.clock, String(mins), c.note, "", "", c.snow]);
-    D.park.queue.push([String(t), name, c.arrived, s.clock, String(mins), c.snow, c.note]);
+    D.park.queue.push([String(t), name, c.arrived, s.clock, String(mins), c.snow, c.note, String(c.ts || t - mins * 6e4)]);
   } else D.rows.visits.push([c.iso, c.arrived, name, s.hm, String(mins), D.pool.set.initials]);
   st.cur = null; snooze[kind + c.i] = Date.now() + 18e5; farSince = 0; closePrompt(); save(); buzz();
   toast("Checked out: " + name + (mins ? "  " + mins + " min" : ""));
@@ -413,7 +413,10 @@ async function puSync(email, pass) {
   const r = await puReq("POST", "/auth/v1/token?grant_type=password", {email, password: pass});
   const token = r.j && r.j.access_token; if (r.code !== 200 || !token) throw new Error("Sign-in failed: check email and password");
   let sent = 0, sendErr = "";
-  if (D.park.queue.length) { try { sent = await puSend(token); } catch (x) { sendErr = x.message; } }
+  let who = D.name || "phone";
+  try { const pr = await puReq("GET", "/rest/v1/profiles?select=name&id=eq." + encodeURIComponent(r.j.user && r.j.user.id || ""), null, token); if (pr.code === 200 && pr.j && pr.j[0] && pr.j[0].name) who = pr.j[0].name; } catch (x) {}
+  if (!D.park.ciInit) { try { await puBackfillVisits(token, who); D.park.ciInit = 1; save(); } catch (x) { sendErr = x.message; } }
+  if (D.park.queue.length) { try { sent = await puSend(token, who); } catch (x) { sendErr = x.message; } }
   let reps = 0, repErr = "";
   if ((D.park.iq || []).length) { try { reps = await puSendIssues(token, r.j.user && r.j.user.id || ""); } catch (x) { repErr = x.message; } }
   let chk = 0, chkErr = "", pins = 0;
@@ -513,8 +516,31 @@ async function puSendSpots(token) {
 }
 // Check-ins made during an open storm go on that storm's run (one tick per park, as the T-Deck does).
 // The rest are sent as visit check-offs ("tick" records on run "visits"): ParkUniverse keeps them but its storm screens ignore them.
-async function puSend(token) {
-  const by = D.name || "phone"; let r, run = D.park.storm && D.park.storm.pu || "", started = D.park.storm ? D.park.storm.start : 0;
+// Every check-in also becomes a ParkUniverse "checkin" record, the one Reports > Check-in history shows:
+// props = { who, inAt, outAt, note } like the app's own check-ins, plus what the phone knows (minutes, snow).
+function ciRow(who, park, inAt, outAt, extra) {
+  const slug = puSlug(park), sp = SITES.findIndex(x => puName(x.name) === park), L = sp >= 0 ? spotOf("park", sp) : null;
+  return {id: "ci-ph-" + Math.round(inAt).toString(36) + "-" + slug.slice(0, 24), layer: "work", type: "checkin", park, label: (who + " at " + park).slice(0, 80), notes: null, cond: null,
+    lat: L ? +L.lat.toFixed(6) : null, lng: L ? +L.lon.toFixed(6) : null, created_at: new Date(inAt).toISOString(),
+    props: Object.assign({who, inAt: Math.round(inAt), outAt: Math.round(Math.max(outAt, inAt)), note: extra.note || "", auto: false, source: "phone"}, extra.more || {})};
+}
+// Once: the check-ins sent before this version (as storm or visit check-offs) are added to Check-in history too.
+async function puBackfillVisits(token, who) {
+  const waiting = new Set(D.park.queue.map(q => q[1] + "|" + q[2] + "|" + q[3]));
+  const rows = D.rows.checkins.filter(r => !waiting.has(r[2] + "|" + r[1] + "|" + r[3])).map(r => {
+    const iso = isoFromUs(r[0]); if (!iso) return null;
+    const a = epochOf(iso, to24(r[1])); let b = epochOf(iso, to24(r[3])); if (!a) return null; if (b < a) b += 864e5;
+    const more = {arrived: r[1], left: r[3], minutes: +r[4] || 0}; if (/^\d+(\.\d+)?$/.test(r[8] || "")) more.snow_in = +r[8];
+    return ciRow(who, puName(r[2]), a, b || a, {note: r[5] || "", more});
+  }).filter(Boolean);
+  for (let k = 0; k < rows.length; k += 50) {
+    const w = await puReq("POST", "/rest/v1/items", rows.slice(k, k + 50), token, "resolution=ignore-duplicates,return=minimal");
+    if (w.code < 200 || w.code >= 300) throw new Error("Check-in history not sent (" + w.code + ")");
+  }
+  return rows.length;
+}
+async function puSend(token, who) {
+  const by = who || D.name || "phone"; let r, run = D.park.storm && D.park.storm.pu || "", started = D.park.storm ? D.park.storm.start : 0;
   if (!run) {
     r = await puReq("GET", "/rest/v1/items?select=id,props&type=eq.run&props-%3E%3Ekind=eq.storm&props-%3E%3Eended=is.null&deleted=eq.false&order=created_at.desc&limit=1", null, token);
     if (r.code === 200 && r.j && r.j[0]) { run = r.j[0].id; started = +(r.j[0].props || {}).started || started; }
@@ -525,16 +551,19 @@ async function puSend(token) {
     }
     if (run && D.park.storm) D.park.storm.pu = run;
   }
-  const rows = D.park.queue.map(q => {
+  const rows = [];
+  D.park.queue.forEach(q => {
     const park = puName(q[1]), slug = puSlug(park), u = slug.replace(/-/g, "_"), t = +q[0], inStorm = run && t >= started - 6e4;
+    const more = {arrived: q[2], left: q[3], minutes: +q[4] || 0}; if (/^\d+(\.\d+)?$/.test(q[5] || "")) more.snow_in = +q[5];
+    rows.push(ciRow(by, park, +q[7] || t - (+q[4] || 0) * 6e4, t, {note: q[6] || "", more}));
+    if (!inStorm) return;
     const props = {run: inStorm ? run : "visits", item: "park:" + slug, by, t, source: "phone", arrived: q[2], left: q[3], minutes: +q[4] || 0};
-    if (!inStorm) props.visit = true;
     if (/^\d+(\.\d+)?$/.test(q[5] || "")) props.snow_in = +q[5];
-    return {id: inStorm ? "tk-" + run + "-park_" + u : "tk-visit-" + t.toString(36) + "-park_" + u, layer: "work", type: "tick", park, notes: q[6] || null, props};
+    rows.push({id: "tk-" + run + "-park_" + u, layer: "work", type: "tick", park, notes: q[6] || null, props});
   });
   r = await puReq("POST", "/rest/v1/items", rows, token, "resolution=ignore-duplicates,return=minimal");
   if (r.code < 200 || r.code >= 300) throw new Error("Not sent (" + r.code + "): try again");
-  const n = rows.length; D.park.queue = []; save(); return n;
+  const n = D.park.queue.length; D.park.queue = []; save(); return n;
 }
 
 // ---------- Views ----------
