@@ -35,3 +35,4 @@ After a sync, check-ins, issues (and their photos) and safety checks that ParkUn
 v1.7: issues and safety checks that were sent before v1.6 now clear too, and Learned spots.csv rows clear once every learned park has a pin in ParkUniverse (the GPS spots themselves stay on the phone for auto check-in).
 v1.8: any issue or safety check that isn't waiting in the send queue counts as sent and clears.
 v1.9: softer colors (no bright white; muted green, blue and red).
+v1.10: no green. Neutral dark gray background, soft steel blue for Parks, soft lavender for Pools.
