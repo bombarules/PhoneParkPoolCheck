@@ -281,7 +281,14 @@ if (!D.park.cqInit) { D.park.cq = (D.park.cq || []).concat(D.rows.checks.map(r =
 function to24Early(c) { const m = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(c || ""); if (!m) return "00:00"; let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return String(h).padStart(2, "0") + ":" + m[2]; }
 // Records ParkUniverse has confirmed are marked here; "Clear after sync" deletes only those.
 const kCI = r => [r[0], r[1], r[2], r[3]].join("|"), kIS = r => [r[0], r[1], r[2], r[3], r[7]].join("|"), kSC = r => [r[0], r[1], r[2], r[3]].join("|");
-function sentMark(kind, key) { const S0 = D.park.sent = D.park.sent || {ci: {}, is: {}, sc: {}}; S0[kind][key] = 1; }
+function sentMark(kind, key) { const S0 = D.park.sent = D.park.sent || {}; (S0[kind] = S0[kind] || {})[key] = 1; }
+// Issues and safety checks sent before "Clear after sync" existed have no mark: anything no longer waiting in its queue was sent.
+if (!D.park.sentInit) {
+  const iq = new Set((D.park.iq || []).map(q => [q.us, q.clock, q.site, q.issue, q.note].join("|"))), cq = new Set((D.park.cq || []).map(c => kSC(c.row)));
+  for (const r of D.rows.issues) if (!iq.has(kIS(r))) sentMark("is", kIS(r));
+  for (const r of D.rows.checks) if (!cq.has(kSC(r))) sentMark("sc", kSC(r));
+  D.park.sentInit = 1; save();
+}
 function lastVisits() { const m = Object.assign({}, D.park.lastSeen || {}); for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (iso && (!m[r[2]] || iso > m[r[2]])) m[r[2]] = iso; } return m; }
 function daysSince(map, name) { const st = SITES.find(x => x.name === name), a = map[name] || "", b = st && st.alias ? map[st.alias] || "" : "", iso = a > b ? a : b; return iso ? dayNum(stamp().iso) - dayNum(iso) : -1; }
 function checkIn(kind, i, auto) {
@@ -435,14 +442,18 @@ async function puSync(email, pass) {
 // Delete from the phone only what ParkUniverse confirmed. Check-ins during an open storm stay until it ends (Storm counts on them);
 // each park's last visit date is kept, so "days since" still works.
 async function clearSynced() {
-  const S0 = D.park.sent || {ci: {}, is: {}, sc: {}}, st = D.park.storm, ls = D.park.lastSeen = D.park.lastSeen || {}; let n = 0;
+  const S0 = Object.assign({ci: {}, is: {}, sc: {}, sp: {}}, D.park.sent || {}), st = D.park.storm, ls = D.park.lastSeen = D.park.lastSeen || {}; let n = 0;
   D.rows.checkins = D.rows.checkins.filter(r => {
     if (!S0.ci[kCI(r)]) return true;
     const iso = isoFromUs(r[0]); if (st && iso && epochOf(iso, to24(r[1])) >= st.start - 6e4) return true;
-    if (iso && (!ls[r[2]] || iso > ls[r[2]])) ls[r[2]] = iso; delete S0.ci[kCI(r)]; n++; return false; });
+    if (iso && (!ls[r[2]] || iso > ls[r[2]])) ls[r[2]] = iso; n++; return false; });
   const gone = [];
-  D.rows.issues = D.rows.issues.filter(r => { if (!S0.is[kIS(r)]) return true; gone.push(...photoNames(r)); delete S0.is[kIS(r)]; n++; return false; });
-  D.rows.checks = D.rows.checks.filter(r => { if (!S0.sc[kSC(r)]) return true; delete S0.sc[kSC(r)]; n++; return false; });
+  D.rows.issues = D.rows.issues.filter(r => { if (!S0.is[kIS(r)]) return true; gone.push(...photoNames(r)); n++; return false; });
+  D.rows.checks = D.rows.checks.filter(r => { if (!S0.sc[kSC(r)]) return true; n++; return false; });
+  D.rows.spots = D.rows.spots.filter(r => { if (!S0.sp[r[0]]) return true; n++; return false; });
+  // Marks are dropped only after every row is checked, so identical rows all clear. Storm check-ins kept above keep their mark.
+  const ci = {}; for (const r of D.rows.checkins) if (S0.ci[kCI(r)]) ci[kCI(r)] = 1;
+  D.park.sent = {ci, is: {}, sc: {}, sp: {}};
   for (const g of gone) { try { await PH.del(g); } catch (e) {} if (urlCache[g]) { URL.revokeObjectURL(urlCache[g]); delete urlCache[g]; } }
   save(); return n;
 }
@@ -529,10 +540,11 @@ async function puSendSpots(token) {
   for (const k in D.park.learned) { const i = +k; if (i >= BUILT.length || pinned.has(i)) continue;
     const b = BUILT[i], name = b.type === "Pool" ? b.name + " Pool" : puName(b.name), L = D.park.learned[k];
     rows.push({id: "fix-" + fixSlug(name), layer: "places", type: "parkfix", park: name, label: name, lat: L[0], lng: L[1], cond: "Good", notes: null, props: {source: "phone"}}); }
-  if (!rows.length) return 0;
+  const done = () => { for (const r of D.rows.spots) sentMark("sp", r[0]); save(); };
+  if (!rows.length) { done(); return 0; }
   const w = await puReq("POST", "/rest/v1/items", rows, token, "resolution=ignore-duplicates,return=minimal");
   if (w.code < 200 || w.code >= 300) throw new Error("Pins not sent (" + w.code + ")");
-  return rows.length;
+  done(); return rows.length;
 }
 // Check-ins made during an open storm go on that storm's run (one tick per park, as the T-Deck does).
 // The rest are sent as visit check-offs ("tick" records on run "visits"): ParkUniverse keeps them but its storm screens ignore them.
