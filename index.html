@@ -115,6 +115,20 @@ pre.rep{white-space:pre-wrap;background:var(--card);padding:12px;border-radius:1
 .photo-full{width:100%;border-radius:12px;display:block;background:var(--card)}
 @media(prefers-reduced-motion:no-preference){.toast,.prompt{animation:up .22s ease-out}@keyframes up{from{opacity:0;translate:0 12px}}}
 @media(min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Centered writing (user asked to center all text) */
+body{text-align:center}
+header h1{text-align:center}
+.sheet .top h2{text-align:center;padding-left:46px}
+.btn,.btn.ghost{justify-content:center;text-align:center}
+.row,.tick{justify-content:center;text-align:center}
+.chips{justify-content:safe center}
+.item{justify-content:center;text-align:center}
+.item .t{text-align:center}
+.item:has(.pill,.dist){flex-wrap:wrap;row-gap:6px}
+.item:has(.pill,.dist) .t{flex:1 1 100%}
+label.f input,label.f select{text-align:center;text-align-last:center}
+pre.rep{text-align:left}
+.pool{text-align:center;align-items:center}
 </style>
 </head>
 <body>

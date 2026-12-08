@@ -37,3 +37,4 @@ v1.8: any issue or safety check that isn't waiting in the send queue counts as s
 v1.9: softer colors (no bright white; muted green, blue and red).
 v1.10: no green. Neutral dark gray background, soft steel blue for Parks, soft lavender for Pools.
 v1.11: no white text. Warm beige text, dark text on blue/lavender buttons.
+v1.12: all writing centered (text boxes for notes stay left).
