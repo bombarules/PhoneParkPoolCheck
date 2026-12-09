@@ -734,7 +734,7 @@ const V = {
       rows("readings").filter(r => r[2] === p.name).forEach(r => txt += `  ${r[1]} FC ${r[3]} CC ${r[4]} pH ${r[5]} ${r[6] ? r[6] + "F" : ""}${r[9] ? " [" + r[9] + "]" : ""}${r[7] ? " " + r[7] : ""}\n`);
       rows("pchecks").filter(r => r[2] === p.name).slice(-1).forEach(r => txt += `  Opening checks ${r[3]}/${r[4]}${r[5] ? " missed: " + r[5] : ""}\n`); });
     const lg = rows("log"); if (lg.length) { txt += "\nLog\n"; lg.forEach(r => txt += `  ${r[1]} ${r[2] ? r[2] + ": " : ""}${r[3]}: ${r[4]}\n`); }
-    return `<h2>Today's report</h2><button class="btn pri full" data-a="copyRep">Copy report</button><pre class="rep" id="rep">${esc(txt)}</pre>`;
+    return `<h2>Today's report</h2><button class="btn pri full" data-a="shareRep">${ic("send")}Share report</button><button class="btn ghost full" style="margin-top:8px" data-a="copyRep">Copy report</button><div class="note">Share opens your phone's share menu: pick Messages, Gmail, WhatsApp or any app, then pick who gets it. It arrives as plain text they can read right in the message.</div><pre class="rep" id="rep">${esc(txt)}</pre>`;
   },
   pmore() {
     return `<h2>Files</h2><div class="list">${POOL_FILES.map(f => fileRow(f[0], f[1])).join("")}</div><div class="note">Same columns as the T-Deck's /pools files (PoolCommand's columns for readings).</div>
@@ -897,6 +897,7 @@ const A = {
   holdStart() { startHold(); render(); }, strike() { strike(); render(); },
   holdEnd(e) { if (holdLeft() > 0 && !e.target.dataset.armed) { e.target.dataset.armed = 1; e.target.textContent = "Clock still running: press again"; return; } endHold(); toast("Hold ended"); render(); },
   copyRep() { copyText($("rep").textContent); },
+  async shareRep() { const t = $("rep").textContent; try { if (navigator.share) { await navigator.share({title: "Pool report " + stamp().iso, text: t}); return; } } catch (e) { if (e.name === "AbortError") return; } copyText(t); },
   saveSet() { const s = S(); s.initials = val("st_initials").trim(); for (const k of ["fcLo", "fcHi", "phLo", "phHi", "ccMax", "testHrs", "holdMin", "clPct", "acidPct"]) { const v = num(val("st_" + k)); if (!isNaN(v) && v > 0) s[k] = v; } s.clType = val("st_clType"); save(); toast("Settings saved"); render(); }
 };
 document.addEventListener("click", e => {
