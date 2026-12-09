@@ -249,16 +249,30 @@ function dTo(kind, i) { if (!pos) return -1; const s = spotOf(kind, i); return s
 function startGps() {
   if (!("geolocation" in navigator)) { gpsErr = "No GPS on this browser"; drawGps(); return; }
   try {
-    navigator.geolocation.watchPosition(p => { pos = {lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, t: Date.now()}; gpsErr = ""; drawGps(); autoTick(); if (view === "list" || view === "storm" || view === "board") softRender(); },
-      e => { gpsErr = e.code === 1 ? "GPS blocked" : "No GPS fix"; drawGps(); }, {enableHighAccuracy: true, maximumAge: 5000, timeout: 30000});
+    navigator.geolocation.watchPosition(p => { pos = {lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, t: Date.now()}; gpsErr = ""; fixes.push(pos); while (fixes.length && fixes[0].t < Date.now() - 12e4) fixes.shift(); if (avgRun) avgTick(); if (sheet && sheet.gps) drawSheet(); drawGps(); autoTick(); if (view === "list" || view === "storm" || view === "board") softRender(); },
+      e => { gpsErr = e.code === 1 ? "GPS blocked" : "No GPS fix"; drawGps(); }, {enableHighAccuracy: true, maximumAge: 0, timeout: 30000});
   } catch (e) { gpsErr = "GPS not allowed here"; drawGps(); }
 }
+const ft = m => Math.round(m * 3.281) + " ft";
 function drawGps() {
   const fresh = pos && Date.now() - pos.t < 60000;
   $("gpsDot").className = "dot " + (fresh ? (pos.acc < 30 ? "ok" : "warn") : gpsErr ? "bad" : "");
-  $("gpsTxt").textContent = fresh ? "±" + Math.round(pos.acc) + " m" : gpsErr || "GPS…";
+  $("gpsTxt").textContent = fresh ? "±" + ft(pos.acc) : gpsErr || "GPS…";
 }
-function learn(kind, i) { const st = kind === "park" ? D.park : D.pool; if (!pos || pos.acc > 40 || st.learned[i]) return; st.learned[i] = [pos.lat, pos.lon]; if (kind === "park") D.rows.spots.push([SITES[i].name, pos.lat.toFixed(6), pos.lon.toFixed(6)]); }
+// Precise spots: average the good fixes (accuracy 25 m or better) of the last `sec` seconds, each weighted by 1/accuracy².
+// Random wander averages out; the result is steadier than any single reading.
+let fixes = [], avgRun = null;
+function avgFix(sec = 30, maxAcc = 25) { const a = fixes.filter(f => f.t > Date.now() - sec * 1000 && f.acc <= maxAcc); if (!a.length) return null;
+  let w = 0, la = 0, lo = 0; for (const f of a) { const k = 1 / (f.acc * f.acc); w += k; la += f.lat * k; lo += f.lon * k; }
+  const lat = la / w, lon = lo / w, spread = Math.sqrt(a.reduce((x, f) => x + dist(f.lat, f.lon, lat, lon) ** 2, 0) / a.length);
+  return {lat, lon, n: a.length, best: Math.min(...a.map(f => f.acc)), spread}; }
+function gpsQuality(acc) { return acc <= 5 ? "Excellent" : acc <= 10 ? "Good" : acc <= 25 ? "Fair" : "Poor"; }
+function avgTick() { const r = avgRun, left = Math.max(0, r.end - Date.now()); if (left > 0) return; avgRun = null; const a = avgFix(r.sec, 25);
+  if (!a || a.n < 5) { toast("Not enough good GPS readings. Step into the open and try again.", true); if (sheet && sheet.gps) drawSheet(); return; }
+  const k = r.i, st = D.park; st.learned[k] = [a.lat, a.lon]; D.rows.spots.push([SITES[k].name, a.lat.toFixed(6), a.lon.toFixed(6)]);
+  (D.park.precise = D.park.precise || {})[k] = 1;
+  save(); buzz(); toast(`Spot saved for ${SITES[k].name}: ${a.n} readings averaged`); if (sheet && sheet.gps) drawSheet(); }
+function learn(kind, i) { const st = kind === "park" ? D.park : D.pool; if (!pos || pos.acc > 40 || st.learned[i]) return; const a = avgFix(30, 25); const L = a && a.n >= 3 ? a : pos; st.learned[i] = [L.lat, L.lon]; if (kind === "park") D.rows.spots.push([SITES[i].name, L.lat.toFixed(6), L.lon.toFixed(6)]); }
 
 // ---------- Auto arrive / leave (asks; or does it when Auto is on) ----------
 let near = {i: -1, since: 0}, farSince = 0, snooze = {}, prompt = null;
@@ -510,7 +524,7 @@ async function puGet(token) {
     parks++;
   }
   D.park.pu = {ren, extra}; D.park.pinned = moved.map(m => m[0]); applyPu();
-  for (const [k, la, lo] of moved) { const sp = spotOf("park", k); if (!sp || dist(sp.lat, sp.lon, la, lo) > 10) D.park.learned[k] = [la, lo]; }
+  for (const [k, la, lo] of moved) { if ((D.park.precise || {})[k]) continue; const sp = spotOf("park", k); if (!sp || dist(sp.lat, sp.lon, la, lo) > 10) D.park.learned[k] = [la, lo]; }
   D.park.assets = b.j.map(x => [x.id, x.type, x.layer, x.park || "", x.label || "", x.cond || "", +x.lat, +x.lng, x.notes || ""]);
   save(); return {parks, assets: D.park.assets.length};
 }
@@ -1004,6 +1018,12 @@ const SH = {
     <button class="btn pri full" style="margin-top:12px" data-a="fixSave">${ic("check")}Save as fixed</button><div class="note">Sync sends it to the Field Report as Done, with the after photo.</div>`; }}; },
   trends() { const i = curPool; return {title: "Trends · " + POOLS[i].name, html: () => `${drifts(i).map(d => `<div class="card banner"><b>${d.what} drifting ${d.dir}</b><div class="small muted">About ${d.next} by this time tomorrow.</div></div>`).join("")}
     <h3>Free chlorine (ppm)</h3>${lineChart(i, "fc")}<h3>pH</h3>${lineChart(i, "ph")}<div class="note">Last 14 days. The shaded band is your target range (More, Settings). Red dots are out of range.</div>`}; },
+  gps() { return {title: "GPS accuracy", gps: 1, html: () => { const fresh = pos && Date.now() - pos.t < 60000, a = avgFix(30, 25), here = D.park.cur, left = avgRun ? Math.ceil((avgRun.end - Date.now()) / 1000) : 0;
+    return `${fresh ? `<div class="card"><div class="facts"><div><b>±${ft(pos.acc)}</b><span>right now</span></div><div><b>${gpsQuality(pos.acc)}</b><span>signal</span></div><div><b>${a ? a.n : 0}</b><span>good readings, last 30 s</span></div></div>
+      ${a ? `<div class="small muted">Averaged position wanders about ${ft(Math.max(a.spread, 1))}. Best single reading ±${ft(a.best)}.</div>` : `<div class="small muted">No reading within 80 ft yet. Step away from buildings and trees.</div>`}</div>` : `<div class="card">${esc(gpsErr || "Waiting for GPS…")}${gpsErr ? "<div class='small muted'>Allow location for this page in your phone's settings, with Precise location on.</div>" : ""}</div>`}
+    ${here ? `<button class="btn pri full" data-a="avgGo" ${avgRun ? "disabled" : ""}>${ic("pin")}${avgRun ? `Averaging… ${left} s, stand still` : `Save a precise spot for ${esc(SITES[here.i].name)}`}</button><div class="note">Stand at the park's main spot (entrance or sign) for 30 seconds. The phone averages every good reading, which is steadier than one reading. It replaces this park's learned spot for check-in prompts.</div>` : `<div class="note">Check in at a park to save a precise averaged spot for it.</div>`}
+    <h3>About WAAS</h3><div class="card" style="text-align:left"><p style="margin-top:0">WAAS is free correction data that GPS satellites over North America broadcast. Most phones made in the last several years use it on their own whenever they can see a WAAS satellite, which sits low in the southern sky. A web app can't switch it on or off, so there's nothing to install.</p>
+    <p>To get the best accuracy on your phone:</p><ul style="margin:0;padding-left:20px"><li>Settings › Location: turn on Location, and Google Location Accuracy (Android) or Precise Location for this site (iPhone).</li><li>Keep a clear view of the sky, especially to the south.</li><li>Wait 20 to 30 seconds after opening the app for the reading to settle.</li><li>Use "Save a precise spot" above at each park once.</li></ul></div>`; }}; },
   photo(n) { return {title: "Photo", html: () => `<img class="photo-full" data-ph="${esc(n)}" alt="Issue photo"><div class="note">${esc(n)}</div><div class="grid" data-n="${esc(n)}"><button class="btn" data-a="phSave">Save</button><button class="btn" data-a="phShare">Share</button></div>`}; },
   issue() { return {title: "Report issue", photos: [], pick: 0, html() { return `<div class="list">${ISSUES.map((x, k) => `<label class="item"><input type="radio" name="iss" value="${k}" ${k === this.pick ? "checked" : ""} style="width:22px;height:22px">${esc(x)}</label>`).join("")}</div><label class="f">Note (optional)<textarea id="iNote">${esc(this.note || "")}</textarea></label>
     <h3>Photos${this.photos.length ? " (" + this.photos.length + ")" : ""}</h3>
@@ -1118,6 +1138,8 @@ const A = {
   holdStart() { startHold(); render(); }, strike() { strike(); render(); },
   holdEnd(e) { if (holdLeft() > 0 && !e.target.dataset.armed) { e.target.dataset.armed = 1; e.target.textContent = "Clock still running: press again"; return; } endHold(); toast("Hold ended"); render(); },
   copyRep() { copyText($("rep").textContent); },
+  avgGo() { if (!D.park.cur || avgRun) return; avgRun = {i: D.park.cur.i, sec: 30, end: Date.now() + 30000}; fixes = fixes.filter(f => f.t > Date.now() - 1000); drawSheet();
+    const tick = setInterval(() => { if (!avgRun) { clearInterval(tick); return; } avgTick(); if (sheet && sheet.gps) drawSheet(); }, 1000); },
   routeOd() { D.routeAll = false; save(); render(); }, routeAll() { D.routeAll = true; save(); render(); },
   trends() { open(SH.trends()); },
   async ntOn() { if (typeof Notification === "undefined") { toast("This phone's browser can't show alerts", true); return; } const p = await Notification.requestPermission(); D.notify = p === "granted"; D.notified = ""; save(); render(); if (D.notify) { toast("Alerts on"); alertOnce(); } else toast("Alerts are blocked: allow notifications for this page in your phone's settings", true); },
@@ -1173,7 +1195,7 @@ document.addEventListener("change", async e => {
 });
 $("mParks").onclick = () => { D.mode = "parks"; save(); closePrompt(); go("list"); };
 $("mPools").onclick = () => { D.mode = "pools"; save(); closePrompt(); go("board"); };
-$("gpsBtn").onclick = () => toast(pos ? `GPS ±${Math.round(pos.acc)} m, ${ago(pos.t)}` : gpsErr ? gpsErr + ": allow location for this page in your phone's settings" : "Waiting for GPS…");
+$("gpsBtn").onclick = () => open(SH.gps());
 document.body.insertAdjacentHTML("beforeend", '<div id="promptBox"></div>');
 
 // clocks: weather hold and incidents tick every second
