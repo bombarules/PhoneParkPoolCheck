@@ -242,15 +242,36 @@ const ICON = {
 const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n] || ""}</svg>`;
 
 // ---------- GPS (phone) ----------
-let pos = null, gpsErr = "";
+let pos = null, gpsErr = "", gpsWatch = null;
 function dist(aLat, aLon, bLat, bLon) { const R = 6371000, r = Math.PI / 180, dLa = (bLat - aLat) * r, dLo = (bLon - aLon) * r; const a = Math.sin(dLa / 2) ** 2 + Math.cos(aLat * r) * Math.cos(bLat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(a)); }
 function spotOf(kind, i) { const L = (kind === "park" ? D.park : D.pool).learned[i]; if (L) return {lat: L[0], lon: L[1], learned: true}; const s = kind === "park" ? SITES[i] : POOLS[i]; return s.lat ? {lat: s.lat, lon: s.lon, learned: false} : null; }
 function dTo(kind, i) { if (!pos) return -1; const s = spotOf(kind, i); return s ? dist(pos.lat, pos.lon, s.lat, s.lon) : -1; }
+// ---------- Screen off / phone asleep ----------
+// A web page gets no GPS while the screen is off (both Android and iPhone pause it). When the screen comes back on,
+// get a fresh fix right away and, for 2 minutes, skip the usual wait before asking to check in or out.
+let sleptAt = 0, wokeAt = 0, wl = null;
+const justWoke = () => wokeAt && Date.now() - wokeAt < 12e4 && pos && pos.t >= wokeAt;
+function wakeFix() {
+  if (!("geolocation" in navigator)) return;
+  navigator.geolocation.getCurrentPosition(p => { pos = {lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, t: Date.now()}; gpsErr = ""; drawGps(); autoTick(); render(); }, () => {}, {enableHighAccuracy: true, maximumAge: 0, timeout: 20000});
+  startGps();
+}
+async function wakeSync() {
+  const want = D.keepOn && (D.park.cur || D.pool.cur) && document.visibilityState === "visible";
+  try { if (want && !wl && navigator.wakeLock) { wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => { wl = null; }); }
+    else if (!want && wl) { await wl.release(); wl = null; } } catch (e) { wl = null; }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { sleptAt = Date.now(); return; }
+  if (sleptAt && Date.now() - sleptAt > 15000) { wokeAt = Date.now(); near = {i: -1, since: 0}; farSince = 0; closePrompt(); wakeFix(); }
+  wakeSync();
+});
 function startGps() {
   if (!("geolocation" in navigator)) { gpsErr = "No GPS on this browser"; drawGps(); return; }
   try {
-    navigator.geolocation.watchPosition(p => { pos = {lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, t: Date.now()}; gpsErr = ""; fixes.push(pos); while (fixes.length && fixes[0].t < Date.now() - 12e4) fixes.shift(); if (avgRun) avgTick(); if (sheet && sheet.gps) drawSheet(); drawGps(); autoTick(); if (view === "list" || view === "storm" || view === "board") softRender(); },
-      e => { gpsErr = e.code === 1 ? "GPS blocked" : "No GPS fix"; drawGps(); }, {enableHighAccuracy: true, maximumAge: 0, timeout: 30000});
+    if (gpsWatch != null) navigator.geolocation.clearWatch(gpsWatch);
+    gpsWatch = navigator.geolocation.watchPosition(p => { pos = {lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, t: Date.now()}; gpsErr = ""; fixes.push(pos); while (fixes.length && fixes[0].t < Date.now() - 12e4) fixes.shift(); if (avgRun) avgTick(); if (sheet && sheet.gps) drawSheet(); drawGps(); autoTick(); if (view === "list" || view === "storm" || view === "board") softRender(); },
+      e => { if (e.code === 3) return; gpsErr = e.code === 1 ? "GPS blocked" : "No GPS fix"; drawGps(); }, {enableHighAccuracy: true, maximumAge: 0});
   } catch (e) { gpsErr = "GPS not allowed here"; drawGps(); }
 }
 const ft = m => Math.round(m * 3.281) + " ft";
@@ -277,7 +298,7 @@ function learn(kind, i) { const st = kind === "park" ? D.park : D.pool; if (!pos
 // ---------- Auto arrive / leave (asks; or does it when Auto is on) ----------
 let near = {i: -1, since: 0}, farSince = 0, snooze = {}, prompt = null;
 function autoTick() {
-  if (!pos || Date.now() - pos.t > 60000) return;
+  if (!pos || Date.now() - pos.t > 60000 || document.visibilityState === "hidden") return;
   const kind = D.mode === "parks" ? "park" : "pool", st = kind === "park" ? D.park : D.pool, N = kind === "park" ? SITES.length : POOLS.length;
   if (kind === "pool" && !D.pool.autoAsk) return;
   if (!st.cur) {
@@ -285,14 +306,15 @@ function autoTick() {
     const s = best >= 0 && spotOf(kind, best), r = s && s.learned ? ARRIVE_LEARNED : ARRIVE_GUESS;
     if (best < 0 || bd > r + Math.min(pos.acc, 40) || (snooze[kind + best] || 0) > Date.now()) { near = {i: -1, since: 0}; if (prompt && prompt.type === "in") closePrompt(); return; }
     if (near.i !== best) near = {i: best, since: Date.now()};
-    if (Date.now() - near.since >= (kind === "park" && D.auto ? 45000 : ARRIVE_HOLD) && !prompt) {
-      if (kind === "park" && D.auto) { checkIn(kind, best, true); return; }
-      showPrompt({type: "in", kind, i: best});
+    const woke = justWoke();
+    if ((woke || Date.now() - near.since >= (kind === "park" && D.auto ? 45000 : ARRIVE_HOLD)) && !prompt) {
+      if (kind === "park" && D.auto && !woke) { checkIn(kind, best, true); return; }
+      showPrompt({type: "in", kind, i: best, early: woke && Date.now() - sleptAt > 12e4 && Date.now() - sleptAt < 3 * 36e5 ? sleptAt : 0});
     }
   } else {
     const d = dTo(kind, st.cur.i);
-    if (d < 0 || d < LEAVE_M) { farSince = 0; if (prompt && prompt.type === "out") closePrompt(); return; }
-    if (!farSince) farSince = Date.now();
+    if (d < 0 || d < LEAVE_M || pos.acc > 100) { farSince = 0; if (prompt && prompt.type === "out") closePrompt(); return; }
+    if (!farSince) farSince = justWoke() ? Date.now() - LEAVE_HOLD : Date.now();
     if (Date.now() - farSince >= LEAVE_HOLD && !prompt) {
       if (kind === "park" && D.auto && st.cur.auto) { checkOut("park", farSince, true); return; }
       showPrompt({type: "out", kind, i: st.cur.i});
@@ -303,7 +325,7 @@ function showPrompt(p) {
   prompt = p; buzz([60, 80, 60]);
   const name = (p.kind === "park" ? SITES : POOLS)[p.i].name;
   $("promptBox").innerHTML = `<div class="prompt" role="alertdialog"><div>${p.type === "in" ? "You're at" : "Did you leave"}</div><b>${esc(name)}${p.type === "out" ? "?" : ""}</b>
-    <div class="row"><button class="btn pri" data-a="pYes">${p.type === "in" ? "Check in" : "Check out"}</button><button class="btn ghost" data-a="pNo">${p.type === "in" ? "Not now" : "Still here"}</button></div></div>`;
+    <div class="row"><button class="btn pri" data-a="pYes">${p.type === "in" ? "Check in" : "Check out"}</button><button class="btn ghost" data-a="pNo">${p.type === "in" ? "Not now" : "Still here"}</button></div>${p.early ? `<button class="btn ghost full" style="margin-top:8px" data-a="pEarly">I got here at ${esc(stamp(p.early).clock)} (when the screen went off)</button>` : ""}</div>`;
 }
 function closePrompt() { prompt = null; $("promptBox").innerHTML = ""; }
 
@@ -334,8 +356,8 @@ if (!D.park.sentInit) {
 }
 function lastVisits() { const m = Object.assign({}, D.park.lastSeen || {}); for (const x of (D.park.log || {v: []}).v) { const iso = stamp(x[0]).iso; if (!m[x[1]] || iso > m[x[1]]) m[x[1]] = iso; } for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (iso && (!m[r[2]] || iso > m[r[2]])) m[r[2]] = iso; } return m; }
 function daysSince(map, name) { const st = SITES.find(x => x.name === name), a = map[name] || "", b = st && st.alias ? map[st.alias] || "" : "", iso = a > b ? a : b; return iso ? dayNum(stamp().iso) - dayNum(iso) : -1; }
-function checkIn(kind, i, auto) {
-  const t = Date.now(), s = stamp(t), st = kind === "park" ? D.park : D.pool;
+function checkIn(kind, i, auto, at) {
+  const t = at || Date.now(), s = stamp(t), st = kind === "park" ? D.park : D.pool;
   if (st.cur) { toast("Check out first", true); return; }
   st.cur = {i, iso: s.iso, us: s.us, arrived: kind === "park" ? s.clock : s.hm, ts: t, note: "", snow: "", auto: !!auto};
   learn(kind, i); farSince = 0; closePrompt(); save(); buzz();
@@ -835,7 +857,7 @@ function render() {
   if (!NAVS[D.mode].some(n => n[0] === view) && !(P && view === "pool") && !(!P && view === "route")) view = NAVS[D.mode][0][0];
   $("nav").innerHTML = NAVS[D.mode].map(n => `<button data-go="${n[0]}" class="${view === n[0] || (view === "pool" && n[0] === "board") || (view === "route" && n[0] === "list") ? "on" : ""}">${ic(n[2])}${n[1]}</button>`).join("");
   $("main").innerHTML = (V[view] || V.list)();
-  drawSheet(); fillThumbs();
+  drawSheet(); fillThumbs(); wakeSync();
 }
 let softT = 0; function softRender() { if (sheet || Date.now() - softT < 3000 || document.activeElement === $("q")) return; softT = Date.now(); render(); }
 function visitCard() {
@@ -914,6 +936,8 @@ const V = {
     <div class="pf"><div><b>Auto check-in</b><div class="small muted">Check in and out by GPS without asking (after 45 s near a park).</div></div><div class="seg"><button data-a="autoOff" class="${D.auto ? "" : "on"}">Ask</button><button data-a="autoOn" class="${D.auto ? "on" : ""}">Auto</button></div></div>
     <div class="pf"><div><b>Clear after sync</b><div class="small muted">Delete check-ins, issues (with photos) and safety checks from this phone once ParkUniverse has them. Anything not sent stays.</div></div><div class="seg"><button data-a="clrOn" class="${D.keepAfterSync ? "" : "on"}">On</button><button data-a="clrOff" class="${D.keepAfterSync ? "on" : ""}">Off</button></div></div>
     <div class="two">${fld("odPark", "Park overdue after (days)", String(odPark()), "numeric")}${fld("odPool", "Open pool overdue after (days)", String(D.odPool), "numeric")}</div>
+    <div class="pf"><div><b>Keep screen on while checked in</b><div class="small muted">The screen stays on (dimmed by your phone as usual) until you check out, so GPS keeps working and check-out is on time. Uses more battery.</div></div><div class="seg"><button data-a="koOn" class="${D.keepOn ? "on" : ""}">On</button><button data-a="koOff" class="${D.keepOn ? "" : "on"}">Off</button></div></div>
+    <div class="card" style="background:var(--card2)"><b>When the screen turns off</b><div class="small muted" style="margin-top:4px">Your phone pauses GPS for web apps while the screen is off or the app is in the background, so it can't notice you arriving or leaving then. As soon as you turn the screen back on, the app gets a fresh fix and asks right away, with no 20-second wait. If the screen was off when you arrived, the prompt offers the time the screen went off as your arrival time. To track without opening the phone, turn on "Keep screen on" above.</div></div>
     <div class="pf"><div><b>Overdue alert</b><div class="small muted">Once a day, when you open the app, a phone notification lists overdue parks and pools.</div></div><div class="seg"><button data-a="ntOn" class="${D.notify ? "on" : ""}">On</button><button data-a="ntOff" class="${D.notify ? "" : "on"}">Off</button></div></div></div>
     ${puCard()}${backupCard()}`;
   },
@@ -1055,6 +1079,7 @@ function rng(id, lo, hi, label) { const v = num(val(id)); if (isNaN(v) && String
 // ---------- Actions ----------
 const A = {
   pYes() { const p = prompt; closePrompt(); p.type === "in" ? checkIn(p.kind, p.i) : checkOut(p.kind, farSince || Date.now()); },
+  pEarly() { const p = prompt; closePrompt(); checkIn(p.kind, p.i, false, p.early); },
   pNo() { const p = prompt; closePrompt(); if (p.type === "in") snooze[p.kind + p.i] = Date.now() + 18e5; else farSince = 0; },
   bg(e) { if (e.target.classList.contains("sheet")) close(); }, close,
   in(e) { close(); checkIn("park", +e.target.closest("[data-i]").dataset.i); },
@@ -1143,6 +1168,8 @@ const A = {
   routeOd() { D.routeAll = false; save(); render(); }, routeAll() { D.routeAll = true; save(); render(); },
   trends() { open(SH.trends()); },
   async ntOn() { if (typeof Notification === "undefined") { toast("This phone's browser can't show alerts", true); return; } const p = await Notification.requestPermission(); D.notify = p === "granted"; D.notified = ""; save(); render(); if (D.notify) { toast("Alerts on"); alertOnce(); } else toast("Alerts are blocked: allow notifications for this page in your phone's settings", true); },
+  koOn() { D.keepOn = true; save(); render(); if (!navigator.wakeLock) toast("This phone's browser can't keep the screen on: set a longer screen timeout in Settings", true); else toast("Screen stays on while you're checked in"); },
+  koOff() { D.keepOn = false; save(); render(); },
   ntOff() { D.notify = false; save(); render(); },
   async pdfShare(e) { e.target.disabled = true; try { const r = await buildReport(val("rPer") || "today"); await shareFile(r.name, r.blob, "application/pdf"); } catch (x) { toast("Couldn't make the PDF: " + x.message, true); } e.target.disabled = false; },
   async pdfSave(e) { e.target.disabled = true; try { const r = await buildReport(val("rPer") || "today"); await saveFile(r.name, r.blob, "application/pdf"); } catch (x) { toast("Couldn't make the PDF: " + x.message, true); } e.target.disabled = false; },
@@ -1206,6 +1233,7 @@ setInterval(() => {
 }, 1000);
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 fxInit(); save(); render(); startGps(); alertOnce();
+for (const k of ["park", "pool"]) { const c = (k === "park" ? D.park : D.pool).cur; if (c) { toast(`Still checked in at ${(k === "park" ? SITES : POOLS)[c.i].name} since ${c.arrived}`); wokeAt = Date.now(); break; } }
 }
 </script>
 </body>
