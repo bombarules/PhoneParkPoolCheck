@@ -40,3 +40,4 @@ v1.11: no white text. Warm beige text, dark text on blue/lavender buttons.
 v1.12: all writing centered (text boxes for notes stay left).
 v1.13: text about 12% larger.
 v1.14: Pools > Report has a Share report button (phone share menu, plain text).
+v2.0: before/after photos on issues (Mark fixed, synced as Done with the after photo), overdue alerts (banner + optional daily phone notification, days set under More), monthly summary with chart (history kept 13 months), repeat-problem flag (same issue at the same park 3 times in 90 days, sent as high priority), Today's route (nearest-next order, opens Google Maps), pool chlorine/pH trends with drift warnings, and a PDF report to email (made on the phone).

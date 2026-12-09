@@ -128,6 +128,14 @@ header h1{text-align:center}
 .item:has(.pill,.dist) .t{flex:1 1 100%}
 label.f input,label.f select{text-align:center;text-align-last:center}
 pre.rep{text-align:left}
+.banner{border:1px solid var(--org)}
+.bapair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+figure.ba{margin:0}figure.ba img,figure.ba .nopic{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:var(--card2);display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:14px}
+figure.ba figcaption{font-size:14px;color:var(--mut);margin-top:3px}
+.card.iss .n{font-weight:650}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.facts div{background:var(--card2);border-radius:12px;padding:8px 4px}.facts b{display:block;font-size:24px}.facts span{font-size:13px;color:var(--mut)}
+svg.chart{width:100%;height:auto;display:block;margin-top:6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;font-size:14px;color:var(--mut);margin-top:6px}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 header{gap:6px}
 header h1{flex:1 0 auto}
 .seg button{font-size:16px;padding:8px 12px}
@@ -310,7 +318,7 @@ if (!D.park.sentInit) {
   for (const r of D.rows.checks) if (!cq.has(kSC(r))) sentMark("sc", kSC(r));
   D.park.sentInit = 1; save();
 }
-function lastVisits() { const m = Object.assign({}, D.park.lastSeen || {}); for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (iso && (!m[r[2]] || iso > m[r[2]])) m[r[2]] = iso; } return m; }
+function lastVisits() { const m = Object.assign({}, D.park.lastSeen || {}); for (const x of (D.park.log || {v: []}).v) { const iso = stamp(x[0]).iso; if (!m[x[1]] || iso > m[x[1]]) m[x[1]] = iso; } for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (iso && (!m[r[2]] || iso > m[r[2]])) m[r[2]] = iso; } return m; }
 function daysSince(map, name) { const st = SITES.find(x => x.name === name), a = map[name] || "", b = st && st.alias ? map[st.alias] || "" : "", iso = a > b ? a : b; return iso ? dayNum(stamp().iso) - dayNum(iso) : -1; }
 function checkIn(kind, i, auto) {
   const t = Date.now(), s = stamp(t), st = kind === "park" ? D.park : D.pool;
@@ -326,7 +334,7 @@ function checkOut(kind, leftAt, auto) {
   const name = (kind === "park" ? SITES : POOLS)[c.i].name;
   if (kind === "park") {
     if (auto && c.auto && mins < 2 && !c.note && !c.snow) { st.cur = null; snooze["park" + c.i] = Date.now() + 18e5; save(); toast("Drove past " + name + ": not logged"); render(); return; }
-    D.rows.checkins.push([c.us, c.arrived, name, s.clock, String(mins), c.note, "", "", c.snow]);
+    D.rows.checkins.push([c.us, c.arrived, name, s.clock, String(mins), c.note, "", "", c.snow]); D.park.log.v.push([t, name, mins]);
     D.park.queue.push([String(t), name, c.arrived, s.clock, String(mins), c.snow, c.note, String(c.ts || t - mins * 6e4), c.us]);
   } else D.rows.visits.push([c.iso, c.arrived, name, s.hm, String(mins), D.pool.set.initials]);
   st.cur = null; snooze[kind + c.i] = Date.now() + 18e5; farSince = 0; closePrompt(); save(); buzz();
@@ -450,6 +458,7 @@ async function puSync(email, pass) {
   if (D.park.queue.length) { try { sent = await puSend(token, who); } catch (x) { sendErr = x.message; } }
   let reps = 0, repErr = "";
   if ((D.park.iq || []).length) { try { reps = await puSendIssues(token, r.j.user && r.j.user.id || ""); } catch (x) { repErr = x.message; } }
+  let fx = 0; if ((D.park.fq || []).length) { try { fx = await puSendFixes(token, r.j.user && r.j.user.id || ""); } catch (x) { repErr = repErr || "fixes " + x.message; } }
   let chk = 0, chkErr = "", pins = 0;
   if ((D.park.cq || []).length) { try { chk = await puSendChecks(token, r.j.user && r.j.user.id || ""); } catch (x) { chkErr = x.message; } }
   const got = await puGet(token);
@@ -458,7 +467,7 @@ async function puSync(email, pass) {
   const cleared = D.keepAfterSync ? 0 : await clearSynced();
   repErr += chkErr ? " " + chkErr : "";
   if (/\b40[13]\b/.test(sendErr + repErr)) return "Not sent: your ParkUniverse login is a Viewer, which can only read. Ask an admin to make you an Editor. " + `Got ${got.parks} parks, ${got.assets} assets.`;
-  return (sendErr ? "Check-ins not sent: " + sendErr + ". " : sent ? `Sent ${sent} check-in${sent === 1 ? "" : "s"}. ` : "") + (repErr ? "Issues not all sent: " + repErr + ". " : reps ? `Sent ${reps} issue${reps === 1 ? "" : "s"} to Field Reports. ` : "") + (chk ? `Sent ${chk} safety check${chk === 1 ? "" : "s"}. ` : "") + (pins ? `Added ${pins} park pin${pins === 1 ? "" : "s"}. ` : "") + `Got ${got.parks} parks, ${got.assets} assets.` + (cleared ? ` Cleared ${cleared} synced record${cleared === 1 ? "" : "s"} from the phone.` : "");
+  return (sendErr ? "Check-ins not sent: " + sendErr + ". " : sent ? `Sent ${sent} check-in${sent === 1 ? "" : "s"}. ` : "") + (repErr ? "Issues not all sent: " + repErr + ". " : reps ? `Sent ${reps} issue${reps === 1 ? "" : "s"} to Field Reports. ` : "") + (fx ? `Sent ${fx} fixed issue${fx === 1 ? "" : "s"}. ` : "") + (chk ? `Sent ${chk} safety check${chk === 1 ? "" : "s"}. ` : "") + (pins ? `Added ${pins} park pin${pins === 1 ? "" : "s"}. ` : "") + `Got ${got.parks} parks, ${got.assets} assets.` + (cleared ? ` Cleared ${cleared} synced record${cleared === 1 ? "" : "s"} from the phone.` : "");
 }
 // Delete from the phone only what ParkUniverse confirmed. Check-ins during an open storm stay until it ends (Storm counts on them);
 // each park's last visit date is kept, so "days since" still works.
@@ -517,10 +526,10 @@ async function frPhoto(name) {
 async function puSendIssues(token, uid) {
   let n = 0;
   for (const q of [...D.park.iq]) {
-    const cm = FR_CAT[q.issue] || FR_CAT.Other, loc = puName(q.site), title = (q.issue + (q.note ? ": " + q.note.split("\n")[0] : "")).slice(0, 70);
+    const cm = FR_CAT[q.issue] || FR_CAT.Other, loc = puName(q.site), title = ((q.repeat >= 3 ? "Repeat (" + q.repeat + "x in 90 days): " : "") + q.issue + (q.note ? ": " + q.note.split("\n")[0] : "")).slice(0, 70);
     const photo = q.photos.length ? await frPhoto(q.photos[0]) : "";
     const notes = [q.note, "From Park Pool Check (phone) by " + (D.name || "phone"), q.photos.length > 1 ? "All " + q.photos.length + " photos are saved with this report in ParkUniverse's photos." : ""].filter(Boolean).join("\n");
-    const doc = {created: new Date(q.t).toISOString(), by: uid, cat: cm[0], title, pri: cm[1], loc, contractor: "", resp: "", cn: "", cc: "", cp: "", ce: "", notes, photo};
+    const doc = {created: new Date(q.t).toISOString(), by: uid, cat: cm[0], title, pri: q.repeat >= 3 ? "High" : cm[1], loc, contractor: "", resp: "", cn: "", cc: "", cp: "", ce: "", notes, photo};
     const fid = "fr_" + q.id; let pc = 0;
     for (let k = 0; k < q.photos.length; k++) { const pr = await PH.get(q.photos[k]).catch(() => null); if (!pr) continue;
       const pid = q.id + "-" + (k + 1), path = fid + "/" + pid + ".jpg";
@@ -623,6 +632,183 @@ async function puSend(token, who) {
   const n = D.park.queue.length; D.park.queue = []; save(); return n;
 }
 
+// ---------- History kept on the phone (not cleared by sync): visits, safety checks, issues with before/after ----------
+// D.park.log.v = [t, park, minutes], D.park.log.c = [t, park, pass 1/0]; D.park.open = issue records {id, t, site, issue, note, before, after, fixedAt, fixNote, fixSent, repeat}
+function fxInit() {
+  const P = D.park; P.log = P.log || {v: [], c: []}; P.open = P.open || []; P.fq = P.fq || [];
+  if (D.odPark == null) D.odPark = OVERDUE_DAYS; if (D.odPool == null) D.odPool = 2;
+  if (!P.logInit) { for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (iso) P.log.v.push([epochOf(iso, to24(r[3] || r[1])), r[2], +r[4] || 0]); }
+    for (const r of D.rows.checks) { const iso = isoFromUs(r[0]); if (iso) P.log.c.push([epochOf(iso, to24(r[1])), r[2], r[3] === "Fail" ? 0 : 1]); }
+    P.logInit = 1; }
+  const old = Date.now() - 400 * 864e5;
+  P.log.v = P.log.v.filter(x => x[0] > old).slice(-5000); P.log.c = P.log.c.filter(x => x[0] > old).slice(-5000);
+  P.open = P.open.filter(x => !(x.fixSent && x.fixedAt < Date.now() - 120 * 864e5)).slice(-400);
+}
+const odPark = () => +D.odPark || OVERDUE_DAYS;
+function thumbOf(blob) { return shrink(blob, 360, .6).then(b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); })).catch(() => ""); }
+// Feature 4: the same issue at the same park 3 or more times in 90 days is a repeat problem.
+function repeatCount(site, issue, t = Date.now()) { return D.park.open.filter(x => x.site === site && x.issue === issue && x.t > t - 90 * 864e5).length; }
+function openIssues(site) { return D.park.open.filter(x => !x.fixedAt && (!site || x.site === site)).sort((a, b) => b.t - a.t); }
+function issueCard(x) {
+  const d = stamp(x.t), f = x.fixedAt ? stamp(x.fixedAt) : null;
+  const pic = (u, l) => `<figure class="ba">${u ? `<img src="${u}" alt="${l} photo">` : `<div class="nopic">No photo</div>`}<figcaption>${l}</figcaption></figure>`;
+  return `<div class="card iss"><div class="n">${esc(x.issue)} · ${esc(x.site)}</div><div class="small muted">Found ${esc(d.us)} ${esc(d.clock)}${f ? " · fixed " + esc(f.us) : ""}</div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin:6px 0">${x.fixedAt ? `<span class="pill ok">Fixed</span>` : `<span class="pill bad">Open</span>`}${x.repeat >= 3 ? `<span class="pill org">Repeat ×${x.repeat}</span>` : ""}</div>
+    ${x.note ? `<div class="small">${esc(x.note)}</div>` : ""}<div class="bapair">${pic(x.before, "Before")}${pic(x.after, "After")}</div>
+    ${x.fixNote ? `<div class="small muted">Fix: ${esc(x.fixNote)}</div>` : ""}${x.fixedAt ? "" : `<button class="btn pri full" style="margin-top:8px" data-fix="${esc(x.id)}">${ic("check")}Mark fixed</button>`}</div>`;
+}
+// Feature 2: overdue parks and pools.
+function overdueParks() { const lv = lastVisits(); return SITES.map((s, i) => i).filter(i => SITES[i].type !== "Pool" && (d => d < 0 || d > odPark())(daysSince(lv, SITES[i].name))); }
+function poolLastCheck(i) { const n = POOLS[i].name, L = latest(i); let t = L ? L.t : 0; for (const r of D.rows.visits) if (r[2] === n) t = Math.max(t, epochOf(r[0], r[3] || r[1])); return t; }
+function overduePools() { return POOLS.map((p, i) => i).filter(i => pstat(i) === 1 && Date.now() - poolLastCheck(i) > (+D.odPool || 2) * 864e5); }
+function alertOnce() {
+  if (!D.notify || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const day = stamp().iso; if (D.notified === day) return;
+  const a = overdueParks().length, b = overduePools().length; if (!a && !b) return;
+  D.notified = day; save();
+  const body = [a && `${a} park${a === 1 ? "" : "s"} not visited in ${odPark()} days`, b && `${b} open pool${b === 1 ? "" : "s"} not checked in ${D.odPool} days`].filter(Boolean).join(". ");
+  navigator.serviceWorker && navigator.serviceWorker.ready ? navigator.serviceWorker.ready.then(r => r.showNotification("Overdue", {body, tag: "overdue", icon: "icon-192.png"})).catch(() => { try { new Notification("Overdue", {body}); } catch (e) {} }) : (() => { try { new Notification("Overdue", {body}); } catch (e) {} })();
+}
+// Feature 5: today's route. Nearest stop first, then the nearest stop from there (greedy), up to 25 stops.
+function routeStops() {
+  const lv = lastVisits(), all = D.routeAll;
+  let left = SITES.map((s, i) => i).filter(i => SITES[i].type !== "Pool" && spotOf("park", i) && (all ? daysSince(lv, SITES[i].name) !== 0 : (d => d < 0 || d > odPark())(daysSince(lv, SITES[i].name))));
+  const out = []; let at = pos ? {lat: pos.lat, lon: pos.lon} : null;
+  if (!at) { left.sort((a, b) => (+SITES[a].route || 999) - (+SITES[b].route || 999)); return left.slice(0, 25).map(i => ({i, leg: -1})); }
+  while (left.length && out.length < 25) { let bi = 0, bd = 1e12; left.forEach((i, k) => { const s = spotOf("park", i), d = dist(at.lat, at.lon, s.lat, s.lon); if (d < bd) { bd = d; bi = k; } });
+    const i = left.splice(bi, 1)[0], s = spotOf("park", i); out.push({i, leg: bd}); at = {lat: s.lat, lon: s.lon}; }
+  return out;
+}
+function routeLink(stops) {
+  const pts = stops.slice(0, 10).map(x => { const s = spotOf("park", x.i); return s.lat.toFixed(6) + "," + s.lon.toFixed(6); }); if (!pts.length) return "";
+  const dest = pts.pop(); return "https://www.google.com/maps/dir/?api=1&travelmode=driving" + (pos ? "&origin=" + pos.lat.toFixed(6) + "," + pos.lon.toFixed(6) : "") + "&destination=" + dest + (pts.length ? "&waypoints=" + encodeURIComponent(pts.join("|")) : "");
+}
+// Feature 3: monthly numbers from the phone's own history.
+const ymKey = t => stamp(t).iso.slice(0, 7);
+function monthStats(ym) {
+  const inM = t => ymKey(t) === ym, P = D.park;
+  return {visits: P.log.v.filter(x => inM(x[0])).length, checks: P.log.c.filter(x => inM(x[0])).length, fails: P.log.c.filter(x => inM(x[0]) && !x[2]).length,
+    found: P.open.filter(x => inM(x.t)).length, fixed: P.open.filter(x => x.fixedAt && inM(x.fixedAt)).length,
+    parks: new Set(P.log.v.filter(x => inM(x[0])).map(x => x[1])).size};
+}
+function lastMonths(n) { const now = stamp().iso, out = []; let y = +now.slice(0, 4), m = +now.slice(5, 7); for (let k = 0; k < n; k++) { out.unshift(y + "-" + String(m).padStart(2, "0")); if (--m < 1) { m = 12; y--; } } return out; }
+const monthName = (ym, short) => new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 15).toLocaleDateString("en-US", short ? {month: "short"} : {month: "long", year: "numeric"});
+function monthChart(sel) {
+  const ms = lastMonths(6), S0 = ms.map(monthStats), keys = [["visits", "Check-ins", "var(--acc)"], ["checks", "Safety checks", "var(--yel)"], ["found", "Issues found", "var(--red)"], ["fixed", "Issues fixed", "var(--org)"]];
+  const max = Math.max(4, ...S0.flatMap(s => keys.map(k => s[k[0]]))), W = 340, H = 170, gw = W / ms.length, bw = (gw - 12) / keys.length;
+  let bars = "";
+  S0.forEach((s, g) => keys.forEach((k, j) => { const v = s[k[0]], h = Math.round((H - 24) * v / max), x = g * gw + 6 + j * bw;
+    bars += `<rect x="${x.toFixed(1)}" y="${H - 20 - h}" width="${(bw - 2).toFixed(1)}" height="${Math.max(h, v ? 2 : 0)}" rx="2" fill="${k[2]}" opacity="${ms[g] === sel ? 1 : .55}"><title>${monthName(ms[g])}: ${v} ${k[1].toLowerCase()}</title></rect>`; }));
+  const labels = ms.map((m, g) => `<text x="${(g * gw + gw / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="12" fill="var(--mut)" font-weight="${m === sel ? 700 : 400}">${monthName(m, 1)}</text>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Check-ins, safety checks, issues found and fixed for the last 6 months">${bars}${labels}</svg>
+    <div class="legend">${keys.map(k => `<span><i style="background:${k[2]}"></i>${k[1]}</span>`).join("")}</div>`;
+}
+// Feature 6: pool trends. Readings of the last 14 days; drift = straight-line trend of the last 5 readings (7 days) projected 24 h ahead.
+function poolSeries(i, key) { const n = POOLS[i].name, col = key === "fc" ? 3 : 5, from = Date.now() - 14 * 864e5;
+  return D.rows.readings.filter(r => r[2] === n && r[col] !== "").map(r => ({t: epochOf(r[0], r[1]), v: num(r[col])})).filter(x => !isNaN(x.v) && x.t > from).sort((a, b) => a.t - b.t); }
+function drift(i, key) {
+  const s = poolSeries(i, key).filter(x => x.t > Date.now() - 7 * 864e5).slice(-5); if (s.length < 3) return null;
+  const n = s.length, mx = s.reduce((a, x) => a + x.t, 0) / n, my = s.reduce((a, x) => a + x.v, 0) / n;
+  const sxx = s.reduce((a, x) => a + (x.t - mx) ** 2, 0); if (!sxx) return null;
+  const k = s.reduce((a, x) => a + (x.t - mx) * (x.v - my), 0) / sxx, last = s[n - 1], next = last.v + k * 864e5;
+  const lo = key === "fc" ? S().fcLo : S().phLo, hi = key === "fc" ? S().fcHi : S().phHi, inR = v => v >= lo - .001 && v <= hi + .001;
+  if (Math.abs(k * 864e5) < (key === "fc" ? .3 : .05)) return null;
+  if (inR(last.v) && !inR(next)) return {dir: k > 0 ? "up" : "down", next: key === "fc" ? Math.round(next * 10) / 10 : Math.round(next * 100) / 100, what: key === "fc" ? "Chlorine" : "pH"};
+  return null;
+}
+function drifts(i) { return ["fc", "ph"].map(k => drift(i, k)).filter(Boolean); }
+function lineChart(i, key) {
+  const s = poolSeries(i, key), lo = key === "fc" ? S().fcLo : S().phLo, hi = key === "fc" ? S().fcHi : S().phHi;
+  const W = 340, H = 150, L = 34, from = Date.now() - 14 * 864e5, vs = s.map(x => x.v).concat([lo, hi]);
+  const a = Math.min(...vs) - (key === "fc" ? .5 : .1), b = Math.max(...vs) + (key === "fc" ? .5 : .1), X = t => L + (W - L - 6) * (t - from) / (14 * 864e5), Y = v => 8 + (H - 30) * (b - v) / (b - a);
+  const pts = s.map(x => `${X(x.t).toFixed(1)},${Y(x.v).toFixed(1)}`).join(" ");
+  const days = [14, 7, 0].map(d => `<text x="${X(Date.now() - d * 864e5).toFixed(1)}" y="${H - 6}" text-anchor="${d === 14 ? "start" : d ? "middle" : "end"}" font-size="11" fill="var(--mut)">${d ? d + " d ago" : "today"}</text>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${key === "fc" ? "Free chlorine" : "pH"}, last 14 days">
+    <rect x="${L}" y="${Y(hi).toFixed(1)}" width="${W - L - 6}" height="${(Y(lo) - Y(hi)).toFixed(1)}" fill="var(--acc)" opacity=".14"/>
+    <text x="${L - 4}" y="${(Y(hi) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--mut)">${hi}</text><text x="${L - 4}" y="${(Y(lo) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--mut)">${lo}</text>
+    ${s.length > 1 ? `<polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>` : ""}
+    ${s.map(x => `<circle cx="${X(x.t).toFixed(1)}" cy="${Y(x.v).toFixed(1)}" r="3.5" fill="${x.v < lo || x.v > hi ? "var(--red)" : "var(--acc)"}"><title>${fv(x.v)} · ${stamp(x.t).us} ${stamp(x.t).clock}</title></circle>`).join("")}${days}</svg>`;
+}
+// Feature 7: a PDF report built on the phone (no outside service). Text in Helvetica, photos as JPEG.
+function pdfReport(title, blocks) {
+  const enc = new TextEncoder(), parts = [], offs = [], objs = [];
+  const clean = t => String(t).replace(/[·•]/g, "-").replace(/[–—]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/×/g, "x").replace(/[^\x20-\x7e]/g, "").replace(/([\\()])/g, "\\$1");
+  const pages = []; let ops = [], y = 750; const M = 48, Wd = 612 - 2 * M, imgs = [];
+  const newPage = () => { if (ops.length) pages.push(ops); ops = []; y = 750; };
+  const need = h => { if (y - h < 48) newPage(); };
+  const text = (t, size = 11, bold = 0, gray = 0) => { const per = Math.floor(Wd / (size * .47)), words = clean(t).split(" "); let line = "";
+    const put = l => { need(size + 4); ops.push(`BT /F${bold ? 2 : 1} ${size} Tf ${gray ? "0.35 0.35 0.35 rg" : "0.1 0.1 0.12 rg"} ${M} ${y - size} Td (${l}) Tj ET`); y -= size + 4; };
+    for (const w of words) { if ((line + " " + w).trim().length > per) { put(line.trim()); line = w; } else line += " " + w; } if (line.trim()) put(line.trim()); };
+  for (const b of blocks) {
+    if (b.keep) need(b.keep);
+    if (b.h1) { text(b.h1, 20, 1); y -= 2; }
+    else if (b.h2) { y -= 8; need(40); text(b.h2, 14, 1); ops.push(`0.6 0.6 0.65 RG 0.8 w ${M} ${y} m ${612 - M} ${y} l S`); y -= 6; }
+    else if (b.p != null) text(b.p, b.size || 11, b.bold, b.gray);
+    else if (b.imgs) { const h = 130; need(h + 18); let x = M;
+      for (const im of b.imgs) { if (!im.data) continue; const w = Math.round(h * im.w / im.h), id = imgs.length; imgs.push(im);
+        ops.push(`q ${w} 0 0 ${h} ${x} ${y - h} cm /Im${id} Do Q`); ops.push(`BT /F1 9 Tf 0.35 0.35 0.35 rg ${x} ${y - h - 11} Td (${clean(im.label || "")}) Tj ET`); x += w + 12; }
+      y -= h + 18; }
+  }
+  newPage();
+  const add = s => { objs.push(s); return objs.length; };
+  const cat = add(null), pagesId = add(null), f1 = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"), f2 = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  const imgIds = imgs.map(im => add({img: im}));
+  const xo = imgIds.map((id, k) => `/Im${k} ${id} 0 R`).join(" ");
+  const kids = pages.map((p, n) => { const c = p.concat([`BT /F1 9 Tf 0.45 0.45 0.45 rg ${M} 28 Td (${clean(title)} - page ${n + 1} of ${pages.length}) Tj ET`]).join("\n");
+    const cs = add({stream: c}); return add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> /XObject << ${xo} >> >> /Contents ${cs} 0 R >>`); });
+  objs[cat - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`; objs[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map(k => k + " 0 R").join(" ")}] /Count ${kids.length} >>`;
+  let len = 0; const push = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  push("%PDF-1.4\n");
+  objs.forEach((o, k) => { offs[k] = len; push(`${k + 1} 0 obj\n`);
+    if (typeof o === "string") push(o + "\nendobj\n");
+    else if (o.stream != null) { const b = enc.encode(o.stream); push(`<< /Length ${b.length} >>\nstream\n`); push(b); push("\nendstream\nendobj\n"); }
+    else { const b = o.img.bytes; push(`<< /Type /XObject /Subtype /Image /Width ${o.img.w} /Height ${o.img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${b.length} >>\nstream\n`); push(b); push("\nendstream\nendobj\n"); } });
+  const xref = len; push(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, "0") + " 00000 n \n").join("") + `trailer\n<< /Size ${objs.length + 1} /Root ${cat} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, {type: "application/pdf"});
+}
+function jpegOf(dataUrl, label) { return new Promise(ok => { if (!dataUrl) return ok(null); const im = new Image(); im.onload = () => { const bin = atob(dataUrl.split(",")[1]), b = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) b[k] = bin.charCodeAt(k); ok({data: 1, bytes: b, w: im.naturalWidth, h: im.naturalHeight, label}); }; im.onerror = () => ok(null); im.src = dataUrl; }); }
+function periodOf(p) { const now = Date.now(), t = stamp(), dayStart = epochOf(t.iso, "00:00");
+  if (p === "today") return [dayStart, now + 1, "Today, " + t.us];
+  if (p === "week") return [dayStart - 6 * 864e5, now + 1, "Last 7 days"];
+  const ms = lastMonths(2), ym = p === "last" ? ms[0] : ms[1], a = epochOf(ym + "-01", "00:00"), nx = lastMonths(1)[0] === ym ? now + 1 : epochOf(ms[1] + "-01", "00:00");
+  return [a, nx, monthName(ym)]; }
+async function buildReport(p) {
+  const [a, b, label] = periodOf(p), inP = t => t >= a && t < b, P = D.park, who = D.name || "Park Pool Check";
+  const v = P.log.v.filter(x => inP(x[0])), c = P.log.c.filter(x => inP(x[0])), found = P.open.filter(x => inP(x.t)), fixed = P.open.filter(x => x.fixedAt && inP(x.fixedAt)), stillOpen = openIssues();
+  const rd = D.rows.readings.filter(r => inP(epochOf(r[0], r[1])));
+  const B = [{h1: "Park and pool report"}, {p: label + " - prepared by " + who + " on " + stamp().us + " " + stamp().clock, gray: 1},
+    {h2: "Summary"}, {p: `${v.length} check-ins at ${new Set(v.map(x => x[1])).size} parks. ${c.length} safety checks (${c.filter(x => !x[2]).length} failed). ${found.length} issues found, ${fixed.length} fixed, ${stillOpen.length} open now. ${rd.length} pool readings.`},
+    {p: `Overdue now: ${overdueParks().length} parks not visited in ${odPark()} days.`}];
+  if (fixed.length) { B.push({h2: "Issues fixed"}); for (const x of fixed) { B.push({p: `${x.issue} - ${x.site}`, bold: 1, keep: 190}, {p: `Found ${stamp(x.t).us}, fixed ${stamp(x.fixedAt).us}${x.fixNote ? ". " + x.fixNote : ""}`, gray: 1});
+    const ims = (await Promise.all([jpegOf(x.before, "Before"), jpegOf(x.after, "After")])).filter(Boolean); if (ims.length) B.push({imgs: ims}); } }
+  if (stillOpen.length) { B.push({h2: "Open issues"}); for (const x of stillOpen.slice(0, 40)) { B.push({p: `${x.issue} - ${x.site}${x.repeat >= 3 ? " (repeat problem, " + x.repeat + " times in 90 days)" : ""}`, bold: 1, keep: x.before ? 190 : 0}, {p: `Found ${stamp(x.t).us}${x.note ? ". " + x.note : ""}`, gray: 1});
+    const im = await jpegOf(x.before, "Before"); if (im) B.push({imgs: [im]}); } }
+  const fails = c.filter(x => !x[2]); if (fails.length) { B.push({h2: "Failed safety checks"}); fails.forEach(x => B.push({p: `${stamp(x[0]).us} ${stamp(x[0]).clock} - ${x[1]}`})); }
+  if (v.length) { B.push({h2: "Check-ins"}); v.slice().sort((x, y) => x[0] - y[0]).forEach(x => B.push({p: `${stamp(x[0]).us} ${stamp(x[0]).clock} - ${x[1]} (${x[2]} min)`, size: 10})); }
+  if (rd.length) { B.push({h2: "Pool readings"}); rd.forEach(r => B.push({p: `${r[0]} ${r[1]} - ${r[2]}: FC ${r[3] || "-"}, CC ${r[4] || "-"}, pH ${r[5] || "-"}${r[9] ? " (" + r[9] + ")" : ""}`, size: 10})); }
+  return {blob: pdfReport("Park and pool report - " + label, B), name: "Park report " + (p === "today" ? stamp().iso : p === "week" ? "week to " + stamp().iso : label) + ".pdf", label};
+}
+async function puSendFixes(token, uid) {
+  let n = 0; const pending = new Set((D.park.iq || []).map(q => q.id));
+  for (const f of [...D.park.fq]) {
+    if (pending.has(f.id)) continue;   // the issue itself goes first
+    const fid = "fr_" + f.id;
+    if (f.photo) { const pr = await PH.get(f.photo).catch(() => null);
+      if (pr) { const pid = f.id + "-after", path = fid + "/" + pid + ".jpg";
+        const up = await fetch(PU_URL + "/storage/v1/object/pu-photos/" + path, {method: "POST", headers: {apikey: PU_KEY, Authorization: "Bearer " + token, "Content-Type": "image/jpeg", "x-upsert": "true"}, body: pr.blob});
+        if (!up.ok) throw new Error("after photo (" + up.status + ")");
+        const pw = await puReq("POST", "/rest/v1/photos", [{id: pid, item_id: fid, path, taken_at: new Date(f.t).toISOString(), lat: null, lng: null, acc: null}], token, "resolution=merge-duplicates,return=minimal");
+        if (pw.code < 200 || pw.code >= 300) throw new Error("after photo (" + pw.code + ")"); } }
+    const doc = {reportId: f.id, status: "Done", note: [f.note, "Fixed, from Park Pool Check (phone) by " + (D.name || "phone"), f.photo ? "After photo is with this report's photos." : ""].filter(Boolean).join("\n"), by: uid, created: new Date(f.t).toISOString()};
+    const r = await puReq("POST", "/rest/v1/items", [{id: "fu_ph" + f.id, layer: "work", type: "frupd", label: "Done", notes: null, props: {doc}, deleted: false, created_at: doc.created}], token, "resolution=ignore-duplicates,return=minimal");
+    if (r.code < 200 || r.code >= 300) throw new Error("(" + r.code + ")");
+    const x = D.park.open.find(o => o.id === f.id); if (x) x.fixSent = 1;
+    if (f.photo && !D.keepAfterSync) PH.del(f.photo).catch(() => {});
+    D.park.fq = D.park.fq.filter(y => y !== f); save(); n++;
+  }
+  return n;
+}
+
 // ---------- Views ----------
 let view = "list", curPool = 0, filt = "all", q = "", sheet = null;
 const NAVS = {parks: [["list", "Parks", "list"], ["storm", "Storm", "storm"], ["recent", "Recent", "clock"], ["more", "More", "more"]],
@@ -632,8 +818,8 @@ function render() {
   const P = D.mode === "pools"; document.body.classList.toggle("pools", P);
   $("ttl").textContent = P ? "Pool Check" : "Park Check";
   $("mParks").classList.toggle("on", !P); $("mPools").classList.toggle("on", P);
-  if (!NAVS[D.mode].some(n => n[0] === view) && !(P && view === "pool")) view = NAVS[D.mode][0][0];
-  $("nav").innerHTML = NAVS[D.mode].map(n => `<button data-go="${n[0]}" class="${view === n[0] || (view === "pool" && n[0] === "board") ? "on" : ""}">${ic(n[2])}${n[1]}</button>`).join("");
+  if (!NAVS[D.mode].some(n => n[0] === view) && !(P && view === "pool") && !(!P && view === "route")) view = NAVS[D.mode][0][0];
+  $("nav").innerHTML = NAVS[D.mode].map(n => `<button data-go="${n[0]}" class="${view === n[0] || (view === "pool" && n[0] === "board") || (view === "route" && n[0] === "list") ? "on" : ""}">${ic(n[2])}${n[1]}</button>`).join("");
   $("main").innerHTML = (V[view] || V.list)();
   drawSheet(); fillThumbs();
 }
@@ -654,19 +840,19 @@ const V = {
       const s = SITES[i], dd = daysSince(lv, s.name);
       if (ql && !s.name.toLowerCase().includes(ql) && !s.type.toLowerCase().includes(ql)) return false;
       if (filt === "parks") return s.type !== "Pool"; if (filt === "pools") return s.type === "Pool";
-      if (filt === "overdue") return dd < 0 || dd > OVERDUE_DAYS; if (filt === "play") return !!s.play; return true;
+      if (filt === "overdue") return dd < 0 || dd > odPark(); if (filt === "play") return !!s.play; return true;
     });
     const dist = idx.map(i => dTo("park", i));
     if (pos) idx = idx.map((i, k) => [i, dist[k]]).sort((a, b) => (a[1] < 0 ? 1e12 : a[1]) - (b[1] < 0 ? 1e12 : b[1])).map(x => x[0]);
     const rows = idx.map(i => {
       const s = SITES[i], dd = daysSince(lv, s.name), d = dTo("park", i), here = D.park.cur && D.park.cur.i === i;
-      const pill = dd < 0 ? `<span class="pill bad">never</span>` : dd === 0 ? `<span class="pill ok">today</span>` : `<span class="pill ${dd > OVERDUE_DAYS ? "bad" : dd > 7 ? "warn" : ""}">${dd} d</span>`;
+      const pill = dd < 0 ? `<span class="pill bad">never</span>` : dd === 0 ? `<span class="pill ok">today</span>` : `<span class="pill ${dd > odPark() ? "bad" : dd > odPark() / 2 ? "warn" : ""}">${dd} d</span>`;
       return `<button class="item" data-site="${i}"><div class="t"><div class="n">${here ? "● " : ""}${esc(s.name)}</div><div class="s">${esc(s.type)}${s.play ? " · playground" : ""}${s.route ? " · route " + s.route : ""}${s.alias ? " · was " + esc(s.alias) : ""}</div></div>${pill}<div class="dist">${fmtDist(d)}</div></button>`;
     }).join("");
-    const over = SITES.filter(s => { const d = daysSince(lv, s.name); return d < 0 || d > OVERDUE_DAYS; }).length;
-    return `${visitCard()}<input class="search" id="q" type="search" placeholder="Search ${SITES.length} parks and pools" value="${esc(q)}" autocomplete="off">
-    <div class="chips">${[["all", "All"], ["parks", "Parks"], ["pools", "Pools"], ["overdue", `Overdue (${over})`], ["play", "Playgrounds"]].map(c => `<button data-f="${c[0]}" class="${filt === c[0] ? "on" : ""}">${c[1]}</button>`).join("")}</div>
-    <div class="note">${pos ? "Nearest first." : "Turn on location to sort nearest first and get check-in prompts."} Red = not visited in ${OVERDUE_DAYS} days.</div>
+    const over = SITES.filter(s => { const d = daysSince(lv, s.name); return d < 0 || d > odPark(); }).length, op = overdueParks().length;
+    return `${visitCard()}${op && !D.park.cur ? `<div class="card banner"><b>${op} park${op === 1 ? "" : "s"} overdue</b><div class="small muted">Not visited in ${odPark()} days.</div><div class="grid"><button class="btn" data-f="overdue">Show them</button><button class="btn pri" data-go="route">${ic("pin")}Plan route</button></div></div>` : ""}<input class="search" id="q" type="search" placeholder="Search ${SITES.length} parks and pools" value="${esc(q)}" autocomplete="off">
+    <div class="chips">${[["all", "All"], ["parks", "Parks"], ["pools", "Pools"], ["overdue", `Overdue (${over})`], ["play", "Playgrounds"], ["route", "Today's route"]].map(c => `<button data-f="${c[0]}" class="${filt === c[0] ? "on" : ""}">${c[1]}</button>`).join("")}</div>
+    <div class="note">${pos ? "Nearest first." : "Turn on location to sort nearest first and get check-in prompts."} Red = not visited in ${odPark()} days.</div>
     <div class="list" id="lst">${rows || `<div class="empty">No match.</div>`}</div>`;
   },
   storm() {
@@ -681,28 +867,48 @@ const V = {
     ${visitCard()}<div class="list">${left.map(i => `<button class="item" data-site="${i}"><div class="t"><div class="n">${esc(SITES[i].name)}</div><div class="s">${esc(SITES[i].type)}</div></div><div class="dist">${fmtDist(dTo("park", i))}</div></button>`).join("") || `<div class="empty">Every park is done.</div>`}</div>
     ${puCard()}<button class="btn ghost full" data-a="stormEnd">End storm</button>`;
   },
+  route() {
+    const st = routeStops(), tot = st.reduce((a, x) => a + Math.max(0, x.leg), 0), link = routeLink(st);
+    return `<button class="btn ghost" data-go="list" style="min-height:44px">‹ Parks</button><h2>Today's route</h2>
+    <div class="seg" style="margin:0 auto 8px;width:max-content"><button data-a="routeOd" class="${D.routeAll ? "" : "on"}">Overdue parks</button><button data-a="routeAll" class="${D.routeAll ? "on" : ""}">All not visited today</button></div>
+    <div class="note">${st.length ? `${st.length} stop${st.length === 1 ? "" : "s"}${pos ? ", about " + fmtDist(tot) + " of driving between them. Nearest first, then the nearest from there." : ". Turn on location to order them by distance; for now they're in route-number order."}` : "Nothing to visit."}</div>
+    ${link ? `<a class="btn pri full" style="text-decoration:none" href="${link}" target="_blank" rel="noopener">${ic("pin")}Start in Google Maps${st.length > 10 ? " (first 10 stops)" : ""}</a>` : ""}
+    <div class="list">${st.map((x, n) => `<button class="item" data-site="${x.i}"><div class="t"><div class="n">${n + 1}. ${esc(SITES[x.i].name)}</div><div class="s">${esc(SITES[x.i].type)}${SITES[x.i].route ? " · route " + SITES[x.i].route : ""}</div></div>${x.leg >= 0 ? `<div class="dist">+${fmtDist(x.leg)}</div>` : ""}</button>`).join("") || `<div class="empty">Every park has been visited.</div>`}</div>`;
+  },
   recent() {
+    const oi = openIssues(), fx = D.park.open.filter(x => x.fixedAt).sort((a, b) => b.fixedAt - a.fixedAt).slice(0, 10);
+    const issuesHtml = `<h2>Issues</h2>${oi.length ? oi.map(issueCard).join("") : `<div class="note">No open issues.</div>`}${fx.length ? `<h3>Recently fixed</h3>${fx.map(issueCard).join("")}` : ""}`;
     const all = []; for (const k of ["checkins", "issues", "checks"]) D.rows[k].forEach((r, j) => all.push({k, j, r}));
     all.sort((a, b) => sortKey(b) - sortKey(a));
-    return `<h2>Recent entries</h2><div class="list">${all.slice(0, 60).map(e => { const r = e.r;
+    return `${issuesHtml}<h2>Recent entries</h2><div class="list">${all.slice(0, 60).map(e => { const r = e.r;
       const what = e.k === "checkins" ? `Visit ${esc(r[1])}–${esc(r[3])} · ${esc(r[4])} min` : e.k === "issues" ? `Issue: ${esc(r[3])}` : `Safety check: ${esc(r[3])}`;
       return `<div class="item"><div class="t"><div class="n">${esc(r[2])}</div><div class="s">${esc(r[0])} · ${what}${(e.k === "issues" ? r[7] : e.k === "checkins" ? r[5] : "") ? " · " + esc(e.k === "issues" ? r[7] : r[5]) : ""}</div>${e.k === "issues" && photoNames(r).length ? `<div class="thumbs sm">${photoNames(r).map(n => `<button class="thumb" data-view="${esc(n)}"><img data-ph="${esc(n)}" alt="Issue photo"></button>`).join("")}</div>` : ""}</div><button class="btn ghost" style="min-height:44px" data-del="${e.k}:${e.j}">Delete</button></div>`; }).join("") || `<div class="empty">Nothing yet. Check in at a park to start.</div>`}</div>`;
   },
   more() {
+    const ms = lastMonths(12), sel = ms.includes(D.mSel) ? D.mSel : ms[11], st = monthStats(sel);
+    const monthHtml = `<h2>Monthly summary</h2><div class="card"><label class="f">Month<select id="mSel">${ms.slice().reverse().map(m => `<option value="${m}" ${m === sel ? "selected" : ""}>${monthName(m)}</option>`).join("")}</select></label>
+      <div class="facts"><div><b>${st.visits}</b><span>check-ins</span></div><div><b>${st.parks}</b><span>parks visited</span></div><div><b>${st.checks}</b><span>safety checks${st.fails ? " (" + st.fails + " failed)" : ""}</span></div><div><b>${st.found}</b><span>issues found</span></div><div><b>${st.fixed}</b><span>issues fixed</span></div><div><b>${openIssues().length}</b><span>open now</span></div></div>
+      ${monthChart(sel)}<div class="note">Kept on this phone for 13 months, even after sync clears the files.</div></div>
+      <h2>Report for your supervisor</h2><div class="card"><label class="f">Covering<select id="rPer">${[["today", "Today"], ["week", "Last 7 days"], ["month", "This month"], ["last", "Last month"]].map(x => `<option value="${x[0]}" ${(D.rPer || "today") === x[0] ? "selected" : ""}>${x[1]}</option>`).join("")}</select></label>
+      <button class="btn pri full" style="margin-top:10px" data-a="pdfShare">${ic("send")}Email PDF report</button><button class="btn ghost full" style="margin-top:8px" data-a="pdfSave">Save PDF to phone</button>
+      <div class="note">Opens your phone's share menu: pick Gmail or Outlook and your supervisor. The PDF has the summary, issues with before and after photos, failed safety checks, check-ins and pool readings.</div></div>`;
     setTimeout(async () => { const st = await photoStats(), el = $("phStat"); if (el) el.textContent = st.n ? `${st.n} photo${st.n === 1 ? "" : "s"}, ${kb(st.bytes)}` : "No photos yet"; }, 0);
-    return `<h2>Files</h2><div class="list">${PARK_FILES.map(f => fileRow(f[0], f[1])).join("")}
+    return `${monthHtml}<h2>Files</h2><div class="list">${PARK_FILES.map(f => fileRow(f[0], f[1])).join("")}
     <div class="item"><div class="t"><div class="n">Issue photos.zip</div><div class="s" id="phStat">…</div></div><button class="btn ghost" style="min-height:44px" data-a="zipSave">Save</button><button class="btn ghost" style="min-height:44px" data-a="zipShare">Share</button></div></div>
     <div class="note">CSV columns match the T-Deck's /parks files and the tracker sheet. In Issues.csv the Photo column names each picture in the zip.</div>
     <h3>Settings</h3><div class="card"><label class="f">Your name (for ParkUniverse)<input id="sName" value="${esc(D.name)}" autocomplete="name"></label>
     <div class="pf"><div><b>Auto check-in</b><div class="small muted">Check in and out by GPS without asking (after 45 s near a park).</div></div><div class="seg"><button data-a="autoOff" class="${D.auto ? "" : "on"}">Ask</button><button data-a="autoOn" class="${D.auto ? "on" : ""}">Auto</button></div></div>
-    <div class="pf"><div><b>Clear after sync</b><div class="small muted">Delete check-ins, issues (with photos) and safety checks from this phone once ParkUniverse has them. Anything not sent stays.</div></div><div class="seg"><button data-a="clrOn" class="${D.keepAfterSync ? "" : "on"}">On</button><button data-a="clrOff" class="${D.keepAfterSync ? "on" : ""}">Off</button></div></div></div>
+    <div class="pf"><div><b>Clear after sync</b><div class="small muted">Delete check-ins, issues (with photos) and safety checks from this phone once ParkUniverse has them. Anything not sent stays.</div></div><div class="seg"><button data-a="clrOn" class="${D.keepAfterSync ? "" : "on"}">On</button><button data-a="clrOff" class="${D.keepAfterSync ? "on" : ""}">Off</button></div></div>
+    <div class="two">${fld("odPark", "Park overdue after (days)", String(odPark()), "numeric")}${fld("odPool", "Open pool overdue after (days)", String(D.odPool), "numeric")}</div>
+    <div class="pf"><div><b>Overdue alert</b><div class="small muted">Once a day, when you open the app, a phone notification lists overdue parks and pools.</div></div><div class="seg"><button data-a="ntOn" class="${D.notify ? "on" : ""}">On</button><button data-a="ntOff" class="${D.notify ? "" : "on"}">Off</button></div></div></div>
     ${puCard()}${backupCard()}`;
   },
   board() {
     const h = D.pool.hold;
-    return `${h ? holdCard() : ""}${poolVisitCard()}<h2>${POOLS.filter((p, i) => pstat(i) === 1).length} of ${POOLS.length} pools open</h2><div class="board">${POOLS.map((p, i) => {
+    const opl = overduePools();
+    return `${h ? holdCard() : ""}${poolVisitCard()}${opl.length ? `<div class="card banner"><b>${opl.length} open pool${opl.length === 1 ? "" : "s"} overdue</b><div class="small muted">No check-in or reading in ${D.odPool} days: ${opl.map(i => esc(POOLS[i].name)).join(", ")}</div></div>` : ""}<h2>${POOLS.filter((p, i) => pstat(i) === 1).length} of ${POOLS.length} pools open</h2><div class="board">${POOLS.map((p, i) => {
       const L = latest(i), s = pstat(i), due = isDue(i), il = incLeft(i);
-      return `<button class="pool s${s}" data-pool="${i}"><div class="n">${esc(p.name)}</div><div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill ${s === 1 ? "ok" : s === 4 ? "bad" : s === 3 ? "warn" : s === 2 ? "org" : ""}">${STAT[s]}</span>${due ? `<span class="pill bad">Test due</span>` : ""}${s === 1 && bad(L) ? `<span class="pill bad">Out of range</span>` : ""}</div>
+      return `<button class="pool s${s}" data-pool="${i}"><div class="n">${esc(p.name)}</div><div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill ${s === 1 ? "ok" : s === 4 ? "bad" : s === 3 ? "warn" : s === 2 ? "org" : ""}">${STAT[s]}</span>${due ? `<span class="pill bad">Test due</span>` : ""}${s === 1 && bad(L) ? `<span class="pill bad">Out of range</span>` : ""}${drifts(i).map(x => `<span class="pill warn">${x.what} ${x.dir === "up" ? "rising" : "falling"}</span>`).join("")}</div>
       ${L ? `<div class="chem"><span class="c${rFC(L.fc)}">FC <b>${fv(L.fc) || "–"}</b></span><span class="c${rPH(L.ph)}">pH <b>${fv(L.ph) || "–"}</b></span></div><div class="small muted">${ago(L.t)}</div>` : `<div class="small muted">No reading yet</div>`}
       ${D.pool.inc[i] ? `<div class="small c2">${INC[D.pool.inc[i].type].n}: ${il > 0 ? mmss(il) + " left" : "done"}</div>` : ""}</button>`; }).join("")}</div>
       <div class="note">Tap a pool to log a reading, checks, status and more.</div>`;
@@ -713,6 +919,7 @@ const V = {
     return `<button class="btn ghost" data-go="board" style="min-height:44px">‹ Board</button><h2>${esc(p.name)}</h2>
     <div class="row" style="flex-wrap:wrap"><span class="pill ${s === 1 ? "ok" : s === 4 ? "bad" : s === 3 ? "warn" : ""}">${STAT[s]}</span>${isDue(i) ? `<span class="pill bad">Test due</span>` : ""}<span class="pill">${tk} of ${TASKS.length} checks today</span>${dTo("pool", i) >= 0 ? `<span class="pill">${fmtDist(dTo("pool", i))}</span>` : ""}</div>
     <div class="card">${L ? `<div class="chem" style="font-size:19px"><span class="c${rFC(L.fc)}">Free Cl <b>${fv(L.fc) || "–"}</b></span><span class="c${rCC(L.cc)}">Comb <b>${fv(L.cc) || "–"}</b></span><span class="c${rPH(L.ph)}">pH <b>${fv(L.ph) || "–"}</b></span><span>Temp <b>${fv(L.temp) || "–"}</b>°F</span></div><div class="small muted">Last reading ${ago(L.t)}</div>` : `<div class="muted">No reading yet.</div>`}</div>
+    ${drifts(i).map(d => `<div class="card banner"><b>${d.what} drifting ${d.dir}</b><div class="small muted">At this rate it will be about ${d.next} by this time tomorrow, outside your range. Check the feeder or dose.</div></div>`).join("")}
     ${x ? `<div class="card hold"><div class="small">${INC[x.type].n} incident · hold ${INC[x.type].ppm} ppm</div><div class="clock" ${incLeft(i) > 0 ? `data-inc="${i}"` : ""}>${incLeft(i) > 0 ? mmss(incLeft(i)) : "Done"}</div><div class="grid"><button class="btn pri" data-a="incEnd" ${incLeft(i) > 0 ? "disabled" : ""}>Reopen pool</button><button class="btn" data-a="incCancel">Cancel clock</button></div></div>` : ""}
     <div class="grid">
       ${here ? `<button class="btn pri" data-a="pOut">${ic("door")}Check out</button>` : `<button class="btn pri" data-a="pIn">${ic("pin")}Check in</button>`}
@@ -721,6 +928,7 @@ const V = {
       <button class="btn" data-a="filter">${ic("gauge")}Filter & flow</button><button class="btn" data-a="water">${ic("scale")}Water balance</button>
       <button class="btn" data-a="count">${ic("people")}Bather count</button><button class="btn" data-a="incident">${ic("siren")}Incident</button>
       <button class="btn" data-a="dose">${ic("flask")}Dose</button><button class="btn" data-a="size">${ic("ruler")}Pool size</button>
+      <button class="btn" data-a="trends" style="grid-column:1/-1">${ic("gauge")}Chlorine and pH trends</button>
     </div>`;
   },
   holdv() {
@@ -785,8 +993,17 @@ const SH = {
       <div class="card"><div>Last visit: <b>${dd < 0 ? "never" : dd === 0 ? "today" : dd + " days ago"}</b></div>${d >= 0 ? `<div>Distance: <b>${fmtDist(d)}</b></div>` : ""}<div class="small muted">${sp ? (sp.learned ? "Spot learned from a check-in." : "Spot from the parks map.") : "No position yet: it's learned at your first check-in."}</div></div>
       ${here ? `<button class="btn full" data-a="close">You're checked in here</button>` : D.park.cur ? `<button class="btn full" disabled>Check out of ${esc(SITES[D.park.cur.i].name)} first</button>` : `<button class="btn pri full" data-a="in" data-i="${i}">${ic("pin")}Check in here</button>`}
       ${sp ? `<a class="btn ghost full" style="margin-top:8px;text-decoration:none" href="https://maps.google.com/?q=${sp.lat},${sp.lon}" target="_blank" rel="noopener">Directions</a>` : ""}
+      ${openIssues(s.name).length ? `<h3>Open issues here</h3>${openIssues(s.name).map(issueCard).join("")}` : ""}
       ${assetList(i)}`};
   },
+  fix(id) { const x = D.park.open.find(o => o.id === id); return {title: "Mark fixed", photos: [], fixId: id, html() { return `<div class="muted">${esc(x.issue)} · ${esc(x.site)}</div>
+    <div class="bapair">${x.before ? `<figure class="ba"><img src="${x.before}" alt="Before photo"><figcaption>Before</figcaption></figure>` : `<figure class="ba"><div class="nopic">No photo</div><figcaption>Before</figcaption></figure>`}
+    <figure class="ba">${this.photos[0] ? `<img src="${this.photos[0].url}" alt="After photo">` : `<div class="nopic">Take an after photo</div>`}<figcaption>After</figcaption></figure></div>
+    <div class="grid" style="margin-top:8px"><label class="btn">${ic("camera")}Take after photo<input type="file" id="fxCam" accept="image/*" capture="environment" hidden></label><label class="btn">${ic("image")}From gallery<input type="file" id="fxLib" accept="image/*" hidden></label></div>
+    <label class="f">What was done (optional)<textarea id="fxNote">${esc(this.note || "")}</textarea></label>
+    <button class="btn pri full" style="margin-top:12px" data-a="fixSave">${ic("check")}Save as fixed</button><div class="note">Sync sends it to the Field Report as Done, with the after photo.</div>`; }}; },
+  trends() { const i = curPool; return {title: "Trends · " + POOLS[i].name, html: () => `${drifts(i).map(d => `<div class="card banner"><b>${d.what} drifting ${d.dir}</b><div class="small muted">About ${d.next} by this time tomorrow.</div></div>`).join("")}
+    <h3>Free chlorine (ppm)</h3>${lineChart(i, "fc")}<h3>pH</h3>${lineChart(i, "ph")}<div class="note">Last 14 days. The shaded band is your target range (More, Settings). Red dots are out of range.</div>`}; },
   photo(n) { return {title: "Photo", html: () => `<img class="photo-full" data-ph="${esc(n)}" alt="Issue photo"><div class="note">${esc(n)}</div><div class="grid" data-n="${esc(n)}"><button class="btn" data-a="phSave">Save</button><button class="btn" data-a="phShare">Share</button></div>`}; },
   issue() { return {title: "Report issue", photos: [], pick: 0, html() { return `<div class="list">${ISSUES.map((x, k) => `<label class="item"><input type="radio" name="iss" value="${k}" ${k === this.pick ? "checked" : ""} style="width:22px;height:22px">${esc(x)}</label>`).join("")}</div><label class="f">Note (optional)<textarea id="iNote">${esc(this.note || "")}</textarea></label>
     <h3>Photos${this.photos.length ? " (" + this.photos.length + ")" : ""}</h3>
@@ -829,12 +1046,16 @@ const A = {
       try { for (let n = 0; n < sheet.photos.length; n++) { const p = sheet.photos[n], name = `${slug(site)}_${s.iso}_${s.hm.replace(":", "")}_${slug(ISSUES[k])}_${n + 1}.jpg`;
           await PH.put({name, blob: p.blob, t: Date.now(), site, issue: ISSUES[k], lat: pos ? pos.lat : null, lon: pos ? pos.lon : null}); urlCache[name] = p.url; names.push(name); } }
       catch (x) { e.target.disabled = false; toast("Photos not saved: phone storage full?", true); return; } }
-    const note = val("iNote").trim();
+    const note = val("iNote").trim(), id = "td" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), before = sheet.photos.length ? await thumbOf(sheet.photos[0].blob) : "";
+    const rep = repeatCount(site, ISSUES[k]) + 1;
     D.rows.issues.push([s.us, s.clock, site, ISSUES[k], "Open", "", names.join("; "), note]);
-    (D.park.iq = D.park.iq || []).push({id: "td" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), us: s.us, clock: s.clock, site, issue: ISSUES[k], note, photos: names, lat: pos ? pos.lat : null, lon: pos ? pos.lon : null});
+    (D.park.iq = D.park.iq || []).push({id, t: Date.now(), us: s.us, clock: s.clock, site, issue: ISSUES[k], note, photos: names, lat: pos ? pos.lat : null, lon: pos ? pos.lon : null, repeat: rep >= 3 ? rep : 0});
+    D.park.open.push({id, t: Date.now(), site, issue: ISSUES[k], note, before, after: "", repeat: rep});
+    if (rep >= 3) D.park.open.forEach(x => { if (x.site === site && x.issue === ISSUES[k] && x.t > Date.now() - 90 * 864e5) x.repeat = Math.max(x.repeat || 0, rep); });
     save(); close();
-    toast("Issue saved: " + ISSUES[k] + (names.length ? ", " + names.length + " photo" + (names.length === 1 ? "" : "s") : "")); render(); },
-  checkSave() { const a = sheet.ans, fail = a.includes(2), s = stamp(); const r = [s.us, s.clock, SITES[D.park.cur.i].name, fail ? "Fail" : "Pass"]; for (let k = 0; k < 5; k++) r.push(k < a.length ? (a[k] === 2 ? "Fail" : "Pass") : ""); r.push(val("cNote").trim()); D.rows.checks.push(r); (D.park.cq = D.park.cq || []).push({t: Date.now(), row: r.slice()}); save(); close(); toast("Safety check saved: " + (fail ? "Fail" : "Pass")); render(); },
+    if (rep >= 3) { buzz([200, 100, 200]); toast(`Repeat problem: ${ISSUES[k]} at ${site} ${rep} times in 90 days. Sent as high priority.`, true); }
+    else toast("Issue saved: " + ISSUES[k] + (names.length ? ", " + names.length + " photo" + (names.length === 1 ? "" : "s") : "")); render(); },
+  checkSave() { const a = sheet.ans, fail = a.includes(2), s = stamp(); const r = [s.us, s.clock, SITES[D.park.cur.i].name, fail ? "Fail" : "Pass"]; for (let k = 0; k < 5; k++) r.push(k < a.length ? (a[k] === 2 ? "Fail" : "Pass") : ""); r.push(val("cNote").trim()); D.rows.checks.push(r); D.park.log.c.push([Date.now(), r[2], fail ? 0 : 1]); (D.park.cq = D.park.cq || []).push({t: Date.now(), row: r.slice()}); save(); close(); toast("Safety check saved: " + (fail ? "Fail" : "Pass")); render(); },
   noteSave() { D.park.cur.note = val("vNote").trim().replace(/\n/g, " "); save(); close(); toast("Note saved"); render(); },
   snowSave() { const v = val("vSnow").trim(); if (v && !/^\d{1,3}(\.\d+)?$/.test(v)) { toast("Snow depth: a number like 6 or 6.5", true); return; } D.park.cur.snow = v; save(); close(); toast(v ? "Snow depth " + v + " in" : "Snow depth cleared"); render(); },
   stormStart() { const t = Date.now(); D.park.storm = {id: "run-" + t.toString(36) + Math.random().toString(36).slice(2, 7), start: t, pu: ""}; save(); toast("Storm started"); render(); },
@@ -897,18 +1118,32 @@ const A = {
   holdStart() { startHold(); render(); }, strike() { strike(); render(); },
   holdEnd(e) { if (holdLeft() > 0 && !e.target.dataset.armed) { e.target.dataset.armed = 1; e.target.textContent = "Clock still running: press again"; return; } endHold(); toast("Hold ended"); render(); },
   copyRep() { copyText($("rep").textContent); },
+  routeOd() { D.routeAll = false; save(); render(); }, routeAll() { D.routeAll = true; save(); render(); },
+  trends() { open(SH.trends()); },
+  async ntOn() { if (typeof Notification === "undefined") { toast("This phone's browser can't show alerts", true); return; } const p = await Notification.requestPermission(); D.notify = p === "granted"; D.notified = ""; save(); render(); if (D.notify) { toast("Alerts on"); alertOnce(); } else toast("Alerts are blocked: allow notifications for this page in your phone's settings", true); },
+  ntOff() { D.notify = false; save(); render(); },
+  async pdfShare(e) { e.target.disabled = true; try { const r = await buildReport(val("rPer") || "today"); await shareFile(r.name, r.blob, "application/pdf"); } catch (x) { toast("Couldn't make the PDF: " + x.message, true); } e.target.disabled = false; },
+  async pdfSave(e) { e.target.disabled = true; try { const r = await buildReport(val("rPer") || "today"); await saveFile(r.name, r.blob, "application/pdf"); } catch (x) { toast("Couldn't make the PDF: " + x.message, true); } e.target.disabled = false; },
+  async fixSave(e) { const x = D.park.open.find(o => o.id === sheet.fixId); if (!x) return close(); e.target.disabled = true;
+    const t = Date.now(), note = val("fxNote").trim(); let name = "";
+    if (sheet.photos[0]) { const s = stamp(t); name = `${slug(x.site)}_${s.iso}_${s.hm.replace(":", "")}_${slug(x.issue)}_after.jpg`;
+      try { await PH.put({name, blob: sheet.photos[0].blob, t, site: x.site, issue: x.issue + " (after)", lat: pos ? pos.lat : null, lon: pos ? pos.lon : null}); x.after = await thumbOf(sheet.photos[0].blob); } catch (y) { name = ""; } }
+    x.fixedAt = t; x.fixNote = note; D.park.fq.push({id: x.id, t, note, photo: name});
+    const r = D.rows.issues.find(r => r[2] === x.site && r[3] === x.issue && r[4] === "Open" && Math.abs(epochOf(isoFromUs(r[0]), to24(r[1])) - x.t) < 12e4); if (r) { r[4] = "Fixed"; r[5] = stamp(t).us; }
+    save(); close(); toast("Marked fixed: " + x.issue + " at " + x.site); render(); },
   async shareRep() { const t = $("rep").textContent; try { if (navigator.share) { await navigator.share({title: "Pool report " + stamp().iso, text: t}); return; } } catch (e) { if (e.name === "AbortError") return; } copyText(t); },
   saveSet() { const s = S(); s.initials = val("st_initials").trim(); for (const k of ["fcLo", "fcHi", "phLo", "phHi", "ccMax", "testHrs", "holdMin", "clPct", "acidPct"]) { const v = num(val("st_" + k)); if (!isNaN(v) && v > 0) s[k] = v; } s.clType = val("st_clType"); save(); toast("Settings saved"); render(); }
 };
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-rmph],[data-view],[data-a],[data-go],[data-site],[data-f],[data-pool],[data-del],[data-dl],[data-sh],[data-pf],[data-st],[data-tk],[data-inc-start]"); if (!t) return;
+  const t = e.target.closest("[data-fix],[data-rmph],[data-view],[data-a],[data-go],[data-site],[data-f],[data-pool],[data-del],[data-dl],[data-sh],[data-pf],[data-st],[data-tk],[data-inc-start]"); if (!t) return;
   const d = t.dataset;
   if (d.rmph) { sheet.note = val("iNote"); sheet.pick = +(document.querySelector("input[name=iss]:checked") || {value: 0}).value; const p = sheet.photos.splice(+d.rmph, 1)[0]; if (p) URL.revokeObjectURL(p.url); return drawSheet(); }
+  if (d.fix) return open(SH.fix(d.fix));
   if (d.view) return open(SH.photo(d.view));
   if (d.a) { if (d.a === "bg" && e.target !== t) return; A[d.a] && A[d.a](e); return; }
   if (d.go) return go(d.go);
   if (d.site) return open(SH.site(+d.site));
-  if (d.f) { filt = d.f; return render(); }
+  if (d.f) { if (d.f === "route") return go("route"); filt = d.f; return render(); }
   if (d.pool) { curPool = +d.pool; return go("pool"); }
   if (d.del) { if (!t.dataset.armed) { t.dataset.armed = 1; t.textContent = "Sure?"; return; } const [k, j] = d.del.split(":"); if (k === "issues") { const r = D.rows[k][+j]; D.park.iq = (D.park.iq || []).filter(q => !(q.us === r[0] && q.clock === r[1] && q.site === r[2] && q.issue === r[3] && q.note === r[7])); } if (k === "issues") photoNames(D.rows[k][+j]).forEach(n => PH.del(n).catch(() => {})); D.rows[k].splice(+j, 1); save(); toast("Deleted"); return render(); }
   if (d.dl) { const [k, n] = d.dl.split("|"); return saveFile(n, csvOf(k)); }
@@ -927,6 +1162,11 @@ document.addEventListener("change", async e => {
     for (const f of files) { try { const blob = await shrink(f); sheet.photos.push({blob, url: URL.createObjectURL(blob)}); } catch (x) { toast(x.message, true); } }
     return drawSheet();
   }
+  if ((e.target.id === "fxCam" || e.target.id === "fxLib") && sheet && sheet.fixId) { const f = e.target.files[0]; if (!f) return; sheet.note = val("fxNote");
+    try { const blob = await shrink(f); sheet.photos = [{blob, url: URL.createObjectURL(blob)}]; } catch (x) { toast(x.message, true); } return drawSheet(); }
+  if (e.target.id === "mSel") { D.mSel = e.target.value; save(); return render(); }
+  if (e.target.id === "rPer") { D.rPer = e.target.value; save(); return; }
+  if (e.target.id === "odPark" || e.target.id === "odPool") { const v = Math.round(num(e.target.value)); if (!(v >= 1 && v <= 120)) { toast("Days: a number from 1 to 120", true); return render(); } D[e.target.id] = v; D.notified = ""; save(); toast("Saved"); return; }
   if (e.target.id === "sName") { D.name = e.target.value.trim(); save(); toast("Name saved"); }
   if (e.target.id === "restore" && e.target.files[0]) { e.target.files[0].text().then(t => { const x = JSON.parse(t); if (!x || !x.rows) throw 0; const ph = x.photos || []; delete x.photos; D = Object.assign(blank(), x); delete D.photos; save();
       return Promise.all(ph.map(p => PH.put({name: p.name, t: p.t, site: p.site, issue: p.issue, lat: p.lat, lon: p.lon, blob: unb64(p.jpg, "image/jpeg")}))).then(() => { toast("Backup restored" + (ph.length ? " with " + ph.length + " photos" : "")); render(); }); }).catch(() => toast("That isn't a Park Pool Check backup", true)); }
@@ -943,7 +1183,7 @@ setInterval(() => {
   document.querySelectorAll("[data-inc]").forEach(el => { const l = incLeft(+el.dataset.inc); el.textContent = mmss(l); if (l <= 0) render(); });
 }, 1000);
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
-render(); startGps();
+fxInit(); save(); render(); startGps(); alertOnce();
 }
 </script>
 </body>
