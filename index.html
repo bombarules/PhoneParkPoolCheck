@@ -142,6 +142,14 @@ header h1{flex:1 0 auto}
 .gps{padding:6px 2px}
 .item .n{white-space:normal}
 .pool{text-align:center;align-items:center}
+.banner{border:1px solid var(--yel)}
+.banner.off{border-color:var(--blu)}
+.banner.wx{border-color:var(--red);background:#2a2022}
+.btn.mic{min-height:44px;margin-top:6px;justify-content:center;width:100%}
+.btn.mic.on{border-color:var(--red);color:var(--red)}
+.scanv{width:100%;border-radius:14px;background:#000;aspect-ratio:1;object-fit:cover;display:block}
+.btn.sq{min-height:44px;min-width:48px;justify-content:center;font-size:22px;padding:6px}
+.lnk{background:none;border:0;color:inherit;padding:0;width:100%}
 </style>
 </head>
 <body>
@@ -227,6 +235,10 @@ let toastT;
 function toast(msg, bad) { clearTimeout(toastT); const l = $("toastBox") || Object.assign(document.body.appendChild(document.createElement("div")), {id: "toastBox"}); l.innerHTML = `<div class="toast${bad ? " bad" : ""}" role="status">${esc(msg)}</div>`; toastT = setTimeout(() => l.innerHTML = "", 2600); }
 function buzz(n = 40) { try { navigator.vibrate && navigator.vibrate(n); } catch (e) {} }
 const ICON = {
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  qr: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.5M14 20h.5M17 17h4v4h-4"/>',
+  box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
   list: '<path d="M4 6h16M4 12h16M4 18h10"/>', storm: '<path d="M7 17a5 5 0 1 1 1-9.9A6 6 0 0 1 19 9a4 4 0 0 1-1 7.9M12 13l-2 4h4l-2 4"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
@@ -484,9 +496,10 @@ async function puReq(method, path, body, token, prefer) {
 }
 const fixSlug = n => { let o = "", dash = false; for (const c of n) { if (/[A-Za-z0-9]/.test(c)) { if (dash) o += "-"; dash = false; o += c.toLowerCase(); } else dash = true; } return dash ? o + "-" : o; };
 // Same as the T-Deck's Sync: send waiting check-ins, then get parks (renames, new parks and places, moved pins) and assets
-async function puSync(email, pass) {
-  const r = await puReq("POST", "/auth/v1/token?grant_type=password", {email, password: pass});
-  const token = r.j && r.j.access_token; if (r.code !== 200 || !token) throw new Error("Sign-in failed: check email and password");
+async function puSync(email, pass, refresh) {
+  const r = refresh ? await puReq("POST", "/auth/v1/token?grant_type=refresh_token", {refresh_token: refresh}) : await puReq("POST", "/auth/v1/token?grant_type=password", {email, password: pass});
+  const token = r.j && r.j.access_token; if (r.code !== 200 || !token) throw new Error(refresh ? "Sign-in expired" : "Sign-in failed: check email and password");
+  if (r.j.refresh_token && (refresh || D.stay !== false)) { D.puAuth = {email, refresh: r.j.refresh_token}; save(); }
   let sent = 0, sendErr = "";
   let who = D.name || "phone";
   try { const pr = await puReq("GET", "/rest/v1/profiles?select=name&id=eq." + encodeURIComponent(r.j.user && r.j.user.id || ""), null, token); if (pr.code === 200 && pr.j && pr.j[0] && pr.j[0].name) who = pr.j[0].name; } catch (x) {}
@@ -497,13 +510,15 @@ async function puSync(email, pass) {
   let fx = 0; if ((D.park.fq || []).length) { try { fx = await puSendFixes(token, r.j.user && r.j.user.id || ""); } catch (x) { repErr = repErr || "fixes " + x.message; } }
   let chk = 0, chkErr = "", pins = 0;
   if ((D.park.cq || []).length) { try { chk = await puSendChecks(token, r.j.user && r.j.user.id || ""); } catch (x) { chkErr = x.message; } }
+  let pl = 0, su = 0; try { pl = await puSendPool(token, who); } catch (x) { chkErr = chkErr || x.message; }
+  try { su = await puSendSupplies(token, who); } catch (x) { chkErr = chkErr || x.message; }
   const got = await puGet(token);
   try { pins = await puSendSpots(token); } catch (x) { chkErr = chkErr || x.message; }
   D.park.puLast = Date.now(); save();
   const cleared = D.keepAfterSync ? 0 : await clearSynced();
   repErr += chkErr ? " " + chkErr : "";
   if (/\b40[13]\b/.test(sendErr + repErr)) return "Not sent: your ParkUniverse login is a Viewer, which can only read. Ask an admin to make you an Editor. " + `Got ${got.parks} parks, ${got.assets} assets.`;
-  return (sendErr ? "Check-ins not sent: " + sendErr + ". " : sent ? `Sent ${sent} check-in${sent === 1 ? "" : "s"}. ` : "") + (repErr ? "Issues not all sent: " + repErr + ". " : reps ? `Sent ${reps} issue${reps === 1 ? "" : "s"} to Field Reports. ` : "") + (fx ? `Sent ${fx} fixed issue${fx === 1 ? "" : "s"}. ` : "") + (chk ? `Sent ${chk} safety check${chk === 1 ? "" : "s"}. ` : "") + (pins ? `Added ${pins} park pin${pins === 1 ? "" : "s"}. ` : "") + `Got ${got.parks} parks, ${got.assets} assets.` + (cleared ? ` Cleared ${cleared} synced record${cleared === 1 ? "" : "s"} from the phone.` : "");
+  return (sendErr ? "Check-ins not sent: " + sendErr + ". " : sent ? `Sent ${sent} check-in${sent === 1 ? "" : "s"}. ` : "") + (repErr ? "Issues not all sent: " + repErr + ". " : reps ? `Sent ${reps} issue${reps === 1 ? "" : "s"} to Field Reports. ` : "") + (fx ? `Sent ${fx} fixed issue${fx === 1 ? "" : "s"}. ` : "") + (chk ? `Sent ${chk} safety check${chk === 1 ? "" : "s"}. ` : "") + (pl ? `Sent ${pl} pool record${pl === 1 ? "" : "s"}. ` : "") + (su ? `Sent ${su} supply use${su === 1 ? "" : "s"}. ` : "") + (pins ? `Added ${pins} park pin${pins === 1 ? "" : "s"}. ` : "") + `Got ${got.parks} parks, ${got.assets} assets.` + (cleared ? ` Cleared ${cleared} synced record${cleared === 1 ? "" : "s"} from the phone.` : "");
 }
 // Delete from the phone only what ParkUniverse confirmed. Check-ins during an open storm stay until it ends (Storm counts on them);
 // each park's last visit date is kept, so "days since" still works.
@@ -671,6 +686,7 @@ async function puSend(token, who) {
 // ---------- History kept on the phone (not cleared by sync): visits, safety checks, issues with before/after ----------
 // D.park.log.v = [t, park, minutes], D.park.log.c = [t, park, pass 1/0]; D.park.open = issue records {id, t, site, issue, note, before, after, fixedAt, fixNote, fixSent, repeat}
 function fxInit() {
+  supInit();
   const P = D.park; P.log = P.log || {v: [], c: []}; P.open = P.open || []; P.fq = P.fq || [];
   if (D.odPark == null) D.odPark = OVERDUE_DAYS; if (D.odPool == null) D.odPool = 2;
   if (!P.logInit) { for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (iso) P.log.v.push([epochOf(iso, to24(r[3] || r[1])), r[2], +r[4] || 0]); }
@@ -784,6 +800,14 @@ function pdfReport(title, blocks) {
       for (const im of b.imgs) { if (!im.data) continue; const w = Math.round(h * im.w / im.h), id = imgs.length; imgs.push(im);
         ops.push(`q ${w} 0 0 ${h} ${x} ${y - h} cm /Im${id} Do Q`); ops.push(`BT /F1 9 Tf 0.35 0.35 0.35 rg ${x} ${y - h - 11} Td (${clean(im.label || "")}) Tj ET`); x += w + 12; }
       y -= h + 18; }
+    else if (b.qrs) { const cw = Wd / 3, sz = 150; let col = 0; y -= 12;
+      for (const q of b.qrs) { if (!col) need(sz + 34); const n = q.m.length, u = sz / (n + 8), x0 = M + col * cw + (cw - sz) / 2, top = y, R = [];
+        q.m.forEach((row, r) => row.forEach((on, c) => { if (on) R.push(`${(x0 + (c + 4) * u).toFixed(2)} ${(top - (r + 5) * u).toFixed(2)} ${u.toFixed(3)} ${u.toFixed(3)} re`); }));
+        ops.push("0.6 0.6 0.6 RG 0.5 w [3 3] 0 d " + `${(x0 - 4).toFixed(1)} ${(top - sz - 26).toFixed(1)} ${sz + 8} ${sz + 28} re S [] 0 d`);
+        ops.push("0 0 0 rg " + R.join(" ") + " f");
+        ops.push(`BT /F2 10 Tf 0.1 0.1 0.12 rg ${(x0 + 2).toFixed(1)} ${(top - sz - 14).toFixed(1)} Td (${clean(q.name).slice(0, 30)}) Tj ET`);
+        if (++col === 3) { col = 0; y -= sz + 40; } }
+      if (col) y -= sz + 40; }
   }
   newPage();
   const add = s => { objs.push(s); return objs.length; };
@@ -845,6 +869,210 @@ async function puSendFixes(token, uid) {
   return n;
 }
 
+// ---------- 1. Offline alert and auto sync ----------
+// After one sync with email and password, the phone keeps ParkUniverse's sign-in (a refresh token, like ParkUniverse's own app does)
+// so it can send by itself whenever it's back online. The password itself is never saved.
+let autoBusy = false, autoLast = 0;
+function poolUnsent() { const S0 = D.pool.sent || {}; return ["readings", "log", "visits"].reduce((a, k) => a + Math.max(0, D.rows[k].length - (S0[k] || 0)), 0); }
+function pendingN() { return D.park.queue.length + (D.park.iq || []).length + (D.park.cq || []).length + (D.park.fq || []).length + poolUnsent() + (D.sup ? D.sup.use.filter(u => !u[5]).length + (D.sup.dirty ? 1 : 0) : 0); }
+function netBar() {
+  const n = pendingN();
+  if (navigator.onLine === false) return `<div class="card banner off"><b>Offline</b><div class="small muted">${n ? `${n} item${n === 1 ? "" : "s"} saved on this phone. ` : "Everything you do is saved on this phone. "}${D.puAuth ? "They'll send by themselves when you're back online." : "Sync with ParkUniverse when you're back online."}</div></div>`;
+  if (n && D.puAuth && D.autoSync !== false) return `<div class="small muted" style="margin:6px 0">${autoBusy ? "Sending to ParkUniverse…" : `${n} item${n === 1 ? "" : "s"} waiting; sending automatically.`}</div>`;
+  return "";
+}
+async function autoSync(force) {
+  if (autoBusy || !D.puAuth || D.autoSync === false || navigator.onLine === false || !pendingN()) return;
+  if (!force && Date.now() - autoLast < 9e4) return;
+  autoBusy = true; autoLast = Date.now();
+  try { const m = await puSync(D.puAuth.email, "", D.puAuth.refresh); toast("Synced: " + m.split(". ")[0]); }
+  catch (x) { if (/Sign-in|session/i.test(x.message)) { D.puAuth = null; save(); toast("ParkUniverse sign-in expired: sync once with your password", true); } }
+  autoBusy = false; render();
+}
+window.addEventListener("online", () => { render(); autoSync(true); });
+window.addEventListener("offline", () => render());
+setInterval(() => autoSync(false), 6e4);
+
+// ---------- 2. Daily wrap-up ----------
+function dayVisits(dayIso) {
+  const a = epochOf(dayIso, "00:00"), b = a + 864e5, v = [];
+  for (const x of D.park.log.v) if (x[0] >= a && x[0] < b) v.push({kind: "park", site: x[1], in: x[0] - x[2] * 6e4, out: x[0], min: x[2]});
+  for (const r of D.rows.visits) { const t = epochOf(r[0], r[3] || r[1]); if (t >= a && t < b) v.push({kind: "pool", site: r[2], in: epochOf(r[0], r[1]), out: t, min: +r[4] || 0}); }
+  return v.sort((x, y) => x.in - y.in);
+}
+function wrapUp(dayIso = stamp().iso) {
+  const a = epochOf(dayIso, "00:00"), b = a + 864e5, inD = t => t >= a && t < b, v = dayVisits(dayIso);
+  const cur = D.park.cur && inD(D.park.cur.ts) ? Math.floor((Date.now() - D.park.cur.ts) / 6e4) : 0;
+  return {v, parks: new Set(v.filter(x => x.kind === "park").map(x => x.site)).size, pools: new Set(v.filter(x => x.kind === "pool").map(x => x.site)).size,
+    min: v.reduce((s, x) => s + x.min, 0) + cur, found: D.park.open.filter(x => inD(x.t)), fixed: D.park.open.filter(x => x.fixedAt && inD(x.fixedAt)),
+    checks: D.park.log.c.filter(x => inD(x[0])), reads: D.rows.readings.filter(r => inD(epochOf(r[0], r[1]))).length,
+    used: D.sup ? D.sup.use.filter(u => inD(u[0])) : []};
+}
+const hm = m => Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0") + " min";
+function wrapText(w, label) {
+  const L = [`Daily wrap-up, ${label}${D.name ? " - " + D.name : ""}`, `Parks checked: ${w.parks}${w.pools ? ", pools: " + w.pools : ""}`, `Time on site: ${hm(w.min)}`,
+    `Issues found: ${w.found.length}${w.found.length ? " (" + w.found.map(x => x.issue + " at " + x.site).join("; ") + ")" : ""}`,
+    `Issues fixed: ${w.fixed.length}${w.fixed.length ? " (" + w.fixed.map(x => x.issue + " at " + x.site).join("; ") + ")" : ""}`,
+    `Safety checks: ${w.checks.length}${w.checks.filter(x => !x[2]).length ? " (" + w.checks.filter(x => !x[2]).length + " failed)" : ""}`];
+  if (w.reads) L.push(`Pool readings: ${w.reads}`);
+  if (w.used.length) L.push("Supplies used: " + w.used.map(u => { const it = supItem(u[1]); return `${fv(u[2])} ${it ? it.unit + " " + it.name : u[1]}`; }).join("; "));
+  if (w.v.length) L.push("", "Stops:", ...w.v.map(x => `${stamp(x.in).clock} - ${stamp(x.out).clock}  ${x.site} (${x.min} min)`));
+  return L.join("\n");
+}
+function wrapCard() {
+  const w = wrapUp();
+  return `<h2>Today's wrap-up</h2><div class="card"><div class="facts"><div><b>${w.parks}</b><span>parks checked</span></div><div><b>${hm(w.min).replace(" min", "m").replace(" h ", "h ")}</b><span>time on site</span></div><div><b>${w.v.length}</b><span>stops</span></div>
+    <div><b>${w.found.length}</b><span>issues found</span></div><div><b>${w.fixed.length}</b><span>issues fixed</span></div><div><b>${w.checks.length}</b><span>safety checks</span></div></div>
+    ${w.v.length ? `<div class="small muted">${w.v.map(x => `${esc(stamp(x.in).clock)}–${esc(stamp(x.out).clock)} ${esc(x.site)}`).join("<br>")}</div>` : `<div class="small muted">No visits yet today.</div>`}
+    <button class="btn pri full" style="margin-top:10px" data-a="wrapShare">${ic("send")}Share today's wrap-up</button></div>`;
+}
+
+// ---------- 3. Voice notes (speech to text) ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
+const micBtn = id => `<button type="button" class="btn ghost mic" data-mic="${id}" aria-label="Speak a note">${ic("mic")}Speak</button>`;
+function micGo(btn) {
+  const el = $(btn.dataset.mic); if (!el) return;
+  if (!SR) { toast("Voice typing isn't in this browser: tap the microphone on your keyboard instead", true); el.focus(); return; }
+  if (rec) { rec.stop(); return; }
+  rec = new SR(); rec.lang = "en-US"; rec.interimResults = true; rec.continuous = false;
+  const base = el.value ? el.value.replace(/\s*$/, " ") : ""; btn.classList.add("on"); btn.lastChild.textContent = "Listening… tap to stop";
+  rec.onresult = e => { let t = ""; for (const r of e.results) t += r[0].transcript; const el2 = $(btn.dataset.mic) || el; el2.value = base + t.charAt(0).toUpperCase() + t.slice(1); };
+  rec.onerror = e => { if (e.error === "not-allowed") toast("Allow the microphone for this page to use voice notes", true); };
+  rec.onend = () => { rec = null; const b2 = document.querySelector(`[data-mic="${btn.dataset.mic}"]`) || btn; b2.classList.remove("on"); b2.lastChild.textContent = "Speak"; if (sheet && $(btn.dataset.mic)) sheet.note = $(btn.dataset.mic).value; };
+  try { rec.start(); } catch (e) { rec = null; }
+}
+
+// ---------- 4. QR codes: scan to check in ----------
+// Each park's code is this app's address with #in=<park>. Scanning it with the phone camera, or with Scan QR in the app, checks you in there.
+const appUrl = () => location.origin + location.pathname;
+const qrUrl = i => appUrl() + "#in=" + fixSlug(BUILT[i] ? BUILT[i].name : SITES[i].name);
+function siteFromQr(text) { const m = /#in=([a-z0-9-]+)/i.exec(text || ""); if (!m) return -1; return SITES.findIndex((s, i) => fixSlug(BUILT[i] ? BUILT[i].name : s.name) === m[1].toLowerCase() || fixSlug(s.name) === m[1].toLowerCase()); }
+function qrCheckIn(i) {
+  if (i < 0) { toast("That QR code isn't one of your parks", true); return; }
+  D.mode = "parks"; if (D.park.cur && D.park.cur.i === i) { toast("Already checked in at " + SITES[i].name); return go("list"); }
+  if (D.park.cur) checkOut("park");
+  checkIn("park", i); toast("Checked in by QR: " + SITES[i].name); go("list");
+}
+function hashIn() { if (!/#in=/.test(location.hash)) return; const i = siteFromQr(location.hash); history.replaceState(null, "", appUrl()); qrCheckIn(i); }
+window.addEventListener("hashchange", hashIn);
+function loadLib(src, ok) { return ok() ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = () => ok() ? res() : rej(new Error("not loaded")); s.onerror = () => rej(new Error("Couldn't load " + src + " (offline?)")); document.head.appendChild(s); }); }
+let scanStream = null, scanOn = false;
+async function scanStart() {
+  const v = $("scanV"); if (!v) return;
+  try { scanStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}, audio: false}); } catch (e) { $("scanMsg").textContent = "Allow the camera for this page to scan."; return; }
+  v.srcObject = scanStream; await v.play().catch(() => {}); scanOn = true;
+  const bd = "BarcodeDetector" in window ? new BarcodeDetector({formats: ["qr_code"]}) : null;
+  if (!bd) await loadLib("vendor/jsqr.js", () => !!window.jsQR).catch(() => {});
+  const c = document.createElement("canvas"), g = c.getContext("2d", {willReadFrequently: true});
+  const tick = async () => { if (!scanOn) return; let txt = "";
+    try { if (bd) { const r = await bd.detect(v); if (r[0]) txt = r[0].rawValue; }
+      else if (window.jsQR && v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; g.drawImage(v, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), r = jsQR(d.data, c.width, c.height); if (r) txt = r.data; } } catch (e) {}
+    if (txt) { scanStop(); close(); qrCheckIn(siteFromQr(txt)); return; } setTimeout(tick, 250); };
+  tick();
+}
+function scanStop() { scanOn = false; if (scanStream) scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+async function qrSheetPdf() {
+  await loadLib("vendor/qrcode.js", () => !!window.qrcode);
+  const list = SITES.map((s, i) => i).filter(i => SITES[i].type !== "Pool" && i < BUILT.length);
+  const qrs = list.map(i => { const q = qrcode(0, "M"); q.addData(qrUrl(i)); q.make(); const n = q.getModuleCount(), m = []; for (let r = 0; r < n; r++) { const row = []; for (let c = 0; c < n; c++) row.push(q.isDark(r, c) ? 1 : 0); m.push(row); } return {name: SITES[i].name, m}; });
+  return pdfReport("Park QR codes", [{h1: "Park check-in QR codes"}, {p: "Scan with the phone camera or with Scan QR in Park Pool Check to check in. Print, cut out and post one at each park.", gray: 1}, {qrs}]);
+}
+
+// ---------- 5. Weather warning: lightning and high wind ----------
+// Open-Meteo (free, no key) for thunderstorms now and in the next 2 hours and wind gusts; National Weather Service for active warnings.
+let wx = null;
+function wxPoint() { if (pos && Date.now() - pos.t < 6e5) return [pos.lat, pos.lon]; const p = POOLS.map((x, i) => spotOf("pool", i)).find(Boolean) || SITES.map((x, i) => spotOf("park", i)).find(Boolean); return p ? [p.lat, p.lon] : [39.7614, -104.8818]; }
+async function wxLoad(force) {
+  if (!force && wx && Date.now() - wx.t < 6e5) return wx; if (navigator.onLine === false) return wx;
+  const [la, lo] = wxPoint();
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(3)}&longitude=${lo.toFixed(3)}&current=weather_code,wind_speed_10m,wind_gusts_10m&hourly=weather_code,wind_gusts_10m&forecast_hours=3&wind_speed_unit=mph&timezone=America%2FDenver`).then(x => x.json());
+    const cur = r.current || {}, hc = (r.hourly && r.hourly.weather_code) || [], hg = (r.hourly && r.hourly.wind_gusts_10m) || [];
+    let alerts = [];
+    try { const a = await fetch(`https://api.weather.gov/alerts/active?point=${la.toFixed(4)},${lo.toFixed(4)}`, {headers: {Accept: "application/geo+json"}}).then(x => x.json());
+      alerts = (a.features || []).map(f => f.properties || {}).filter(p => /thunderstorm|tornado|wind|lightning|special weather/i.test(p.event || "") && p.status !== "Test").map(p => ({event: p.event, ends: p.ends || p.expires, head: p.headline || ""})); } catch (e) {}
+    wx = {t: Date.now(), storm: [95, 96, 99].includes(cur.weather_code), soon: hc.slice(0, 3).some(c => [95, 96, 99].includes(c)), gust: Math.round(Math.max(cur.wind_gusts_10m || 0, ...hg.slice(0, 2).map(x => x || 0))), wind: Math.round(cur.wind_speed_10m || 0), alerts};
+  } catch (e) { return wx; }
+  if (["board", "pool", "list"].includes(view) && !sheet) render(); return wx;
+}
+function wxBanner() {
+  if (!wx) { wxLoad(); return ""; } if (Date.now() - wx.t > 6e5) wxLoad();
+  const lim = +D.windMax || 30, msgs = [];
+  if (wx.storm) msgs.push("Thunderstorm now: lightning risk. Clear the water.");
+  else if (wx.soon) msgs.push("Thunderstorms likely in the next 2 hours.");
+  if (wx.gust >= lim) msgs.push(`Wind gusts up to ${wx.gust} mph.`);
+  wx.alerts.forEach(a => msgs.push(`${a.event}${a.ends ? " until " + new Date(a.ends).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}) : ""}.`));
+  if (!msgs.length) return "";
+  return `<div class="card banner wx"><b>${wx.storm || wx.soon ? "Lightning warning" : "Weather warning"}</b><div class="small">${msgs.map(esc).join(" ")}</div>${D.mode === "pools" && !D.pool.hold && (wx.storm || wx.soon) ? `<button class="btn red full" style="margin-top:8px" data-a="holdStart">${ic("storm")}Start weather hold</button>` : ""}<div class="small muted" style="margin-top:4px">From Open-Meteo and the National Weather Service. Always trust what you see and hear: thunder means clear the pool.</div></div>`;
+}
+
+// ---------- 6. Supply list ----------
+// D.sup.items: {id, name, unit, qty, low, cat}; D.sup.use: [t, itemId, qty, site, note, sent]
+const SUP0 = [["Liquid chlorine", "gal", 20, 5, "Pools"], ["Muriatic acid", "gal", 8, 2, "Pools"], ["Cal-hypo", "lb", 50, 10, "Pools"], ["Baking soda", "lb", 50, 10, "Pools"],
+  ["Test reagents", "bottle", 6, 2, "Pools"], ["Ice melt", "bag", 40, 10, "Parks"], ["Trash bags", "box", 6, 2, "Parks"], ["Dog waste bags", "roll", 20, 5, "Parks"], ["Graffiti remover", "can", 6, 2, "Parks"], ["Light bulbs", "each", 10, 3, "Parks"]];
+function supInit() { if (D.sup) return; D.sup = {items: SUP0.map((x, k) => ({id: "s" + (k + 1), name: x[0], unit: x[1], qty: x[2], low: x[3], cat: x[4]})), use: [], dirty: true}; }
+const supItem = id => D.sup && D.sup.items.find(x => x.id === id);
+const supLow = () => D.sup ? D.sup.items.filter(x => x.qty <= x.low) : [];
+function supBanner() { const l = supLow(); return l.length ? `<div class="card banner"><b>${l.length} suppl${l.length === 1 ? "y" : "ies"} low</b><div class="small muted">${l.map(x => `${esc(x.name)}: ${fv(x.qty)} ${esc(x.unit)}`).join(", ")}</div><button class="btn full" style="margin-top:8px" data-go="supplies">Open supply list</button></div>` : ""; }
+function supCsv() { const rows = [["Item", "Unit", "On hand", "Low at", "Group"], ...D.sup.items.map(x => [x.name, x.unit, fv(x.qty), fv(x.low), x.cat]), [], ["Used", "Time", "Item", "Amount", "Unit", "Where", "Note"],
+  ...D.sup.use.slice().reverse().map(u => { const it = supItem(u[1]) || {name: u[1], unit: ""}; return ["", stamp(u[0]).us + " " + stamp(u[0]).clock, it.name, fv(u[2]), it.unit, u[3], u[4]]; })];
+  return rows.map(r => r.map(c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(",")).join("\r\n") + "\r\n"; }
+function curSite() { return D.park.cur ? SITES[D.park.cur.i].name : D.pool.cur ? POOLS[D.pool.cur.i].name : ""; }
+
+// ---------- 7. Time sheet ----------
+function weekStart(iso) { const d = new Date(iso + "T12:00:00Z"), wd = (d.getUTCDay() + 6) % 7; return new Date(d.getTime() - wd * 864e5).toISOString().slice(0, 10); }
+const addDays = (iso, n) => new Date(Date.parse(iso + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+function tsPeriod(p) { const today = stamp().iso, ws = weekStart(today);
+  if (p === "last") return [addDays(ws, -7), addDays(ws, -1), "Last week"];
+  if (p === "month") return [today.slice(0, 8) + "01", today, "This month"];
+  if (p === "pmonth") { const ms = lastMonths(2)[0]; return [ms + "-01", addDays(lastMonths(1)[0] + "-01", -1), monthName(ms)]; }
+  if (p === "two") return [addDays(ws, -7), addDays(ws, 6) > today ? today : addDays(ws, 6), "Last 2 weeks"];
+  return [ws, today, "This week"]; }
+function timesheet(p) {
+  const [a, b, label] = tsPeriod(p), days = [];
+  for (let d = a; d <= b; d = addDays(d, 1)) { const v = dayVisits(d); if (!v.length) continue;
+    const on = v.reduce((s, x) => s + x.min, 0), first = v[0].in, last = Math.max(...v.map(x => x.out));
+    days.push({d, v, on, first, last, span: Math.round((last - first) / 6e4)}); }
+  return {label, a, b, days, on: days.reduce((s, x) => s + x.on, 0), span: days.reduce((s, x) => s + x.span, 0)};
+}
+function tsCsv(T) {
+  const q = c => /[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c, h = m => (m / 60).toFixed(2);
+  const rows = [["Name", "Date", "First check-in", "Last check-out", "Hours first to last", "Hours on site", "Stops", "Places"]];
+  T.days.forEach(x => rows.push([D.name || "", x.d, stamp(x.first).clock, stamp(x.last).clock, h(x.span), h(x.on), x.v.length, [...new Set(x.v.map(y => y.site))].join("; ")]));
+  rows.push([D.name || "", "Total", "", "", h(T.span), h(T.on), T.days.reduce((s, x) => s + x.v.length, 0), ""], [], ["Name", "Date", "In", "Out", "Minutes", "Place", "Type"]);
+  T.days.forEach(x => x.v.forEach(y => rows.push([D.name || "", x.d, stamp(y.in).clock, stamp(y.out).clock, y.min, y.site, y.kind])));
+  return rows.map(r => r.map(q).join(",")).join("\r\n") + "\r\n";
+}
+
+// ---------- Sync: pool data and supplies to ParkUniverse ----------
+// Pool readings, logs and pool visits go in as the records ParkUniverse's Pool reports already read (poolread, poollog, checkin).
+const h36 = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+async function puSendPool(token, who) {
+  const S0 = D.pool.sent = D.pool.sent || {}, rows = [], upto = {};
+  const pk = n => n + " Pool";
+  for (const k of ["readings", "log", "visits"]) { const from = S0[k] || 0, all = D.rows[k]; upto[k] = all.length;
+    for (let j = from; j < all.length; j++) { const r = all[j], t = epochOf(r[0], r[1]), iso = new Date(t).toISOString();
+      if (k === "readings") rows.push({id: "pread-ph-" + h36(r.join("|")), layer: "work", type: "poolread", park: pk(r[2]), label: "Reading", notes: r[7] || null, created_at: iso,
+        props: {fc: num(r[3]), cc: num(r[4]), ph: num(r[5]), temp: num(r[6]), by: who, initials: r[8] || "", flag: r[9] || "", source: "phone"}});
+      else if (k === "log") rows.push({id: "plog-ph-" + h36(r.join("|")), layer: "work", type: "poollog", park: r[2] ? pk(r[2]) : null, label: r[3], notes: r[4], created_at: iso, props: {by: who, initials: r[5] || "", source: "phone"}});
+      else { const tin = epochOf(r[0], r[1]), tout = epochOf(r[0], r[3]) || tin + (+r[4] || 0) * 6e4; rows.push(Object.assign(ciRow(who, pk(r[2]), tin, Math.max(tout, tin), {note: "", more: {minutes: +r[4] || 0}}), {id: "ci-php-" + Math.round(tin).toString(36) + "-" + h36(r[2]), lat: null, lng: null})); } } }
+  for (let i = 0; i < rows.length; i += 200) { const w = await puReq("POST", "/rest/v1/items", rows.slice(i, i + 200), token, "resolution=ignore-duplicates,return=minimal"); if (w.code < 200 || w.code >= 300) throw new Error("Pool data not sent (" + w.code + ")"); }
+  Object.assign(S0, upto); save(); return rows.length;
+}
+async function puSendSupplies(token, who) {
+  if (!D.sup) return 0; const rows = [];
+  if (D.sup.dirty) D.sup.items.forEach(x => rows.push({id: "sup-ph-" + h36((D.name || "phone") + x.id), layer: "work", type: "supply", park: null, label: x.name, notes: null,
+    props: {name: x.name, unit: x.unit, qty: x.qty, low: x.low, cat: x.cat, by: who, updated: Date.now(), source: "phone"}}));
+  const uses = D.sup.use.filter(u => !u[5]);
+  uses.forEach(u => { const it = supItem(u[1]) || {name: u[1], unit: ""}; rows.push({id: "supu-ph-" + Math.round(u[0]).toString(36) + h36(u[1]), layer: "work", type: "supuse", park: u[3] || null, label: it.name, notes: u[4] || null, created_at: new Date(u[0]).toISOString(),
+    props: {item: it.name, unit: it.unit, qty: u[2], by: who, source: "phone"}}); });
+  if (!rows.length) return 0;
+  const w = await puReq("POST", "/rest/v1/items", rows, token, "resolution=merge-duplicates,return=minimal");
+  if (w.code < 200 || w.code >= 300) throw new Error("Supplies not sent (" + w.code + ")");
+  uses.forEach(u => u[5] = 1); D.sup.dirty = false; D.sup.use = D.sup.use.filter(u => u[0] > Date.now() - 400 * 864e5).slice(-3000); save(); return uses.length;
+}
+
+
 // ---------- Views ----------
 let view = "list", curPool = 0, filt = "all", q = "", sheet = null;
 const NAVS = {parks: [["list", "Parks", "list"], ["storm", "Storm", "storm"], ["recent", "Recent", "clock"], ["more", "More", "more"]],
@@ -854,9 +1082,9 @@ function render() {
   const P = D.mode === "pools"; document.body.classList.toggle("pools", P);
   $("ttl").textContent = P ? "Pool Check" : "Park Check";
   $("mParks").classList.toggle("on", !P); $("mPools").classList.toggle("on", P);
-  if (!NAVS[D.mode].some(n => n[0] === view) && !(P && view === "pool") && !(!P && view === "route")) view = NAVS[D.mode][0][0];
-  $("nav").innerHTML = NAVS[D.mode].map(n => `<button data-go="${n[0]}" class="${view === n[0] || (view === "pool" && n[0] === "board") || (view === "route" && n[0] === "list") ? "on" : ""}">${ic(n[2])}${n[1]}</button>`).join("");
-  $("main").innerHTML = (V[view] || V.list)();
+  if (!NAVS[D.mode].some(n => n[0] === view) && !(P && view === "pool") && !(!P && view === "route") && !["supplies", "time"].includes(view)) view = NAVS[D.mode][0][0];
+  $("nav").innerHTML = NAVS[D.mode].map(n => `<button data-go="${n[0]}" class="${view === n[0] || (view === "pool" && n[0] === "board") || (view === "route" && n[0] === "list") || (["supplies", "time"].includes(view) && /more/.test(n[0])) ? "on" : ""}">${ic(n[2])}${n[1]}</button>`).join("");
+  $("main").innerHTML = netBar() + (V[view] || V.list)();
   drawSheet(); fillThumbs(); wakeSync();
 }
 let softT = 0; function softRender() { if (sheet || Date.now() - softT < 3000 || document.activeElement === $("q")) return; softT = Date.now(); render(); }
@@ -886,7 +1114,7 @@ const V = {
       return `<button class="item" data-site="${i}"><div class="t"><div class="n">${here ? "● " : ""}${esc(s.name)}</div><div class="s">${esc(s.type)}${s.play ? " · playground" : ""}${s.route ? " · route " + s.route : ""}${s.alias ? " · was " + esc(s.alias) : ""}</div></div>${pill}<div class="dist">${fmtDist(d)}</div></button>`;
     }).join("");
     const over = SITES.filter(s => { const d = daysSince(lv, s.name); return d < 0 || d > odPark(); }).length, op = overdueParks().length;
-    return `${visitCard()}${op && !D.park.cur ? `<div class="card banner"><b>${op} park${op === 1 ? "" : "s"} overdue</b><div class="small muted">Not visited in ${odPark()} days.</div><div class="grid"><button class="btn" data-f="overdue">Show them</button><button class="btn pri" data-go="route">${ic("pin")}Plan route</button></div></div>` : ""}<input class="search" id="q" type="search" placeholder="Search ${SITES.length} parks and pools" value="${esc(q)}" autocomplete="off">
+    return `${visitCard()}${op && !D.park.cur ? `<div class="card banner"><b>${op} park${op === 1 ? "" : "s"} overdue</b><div class="small muted">Not visited in ${odPark()} days.</div><div class="grid"><button class="btn" data-f="overdue">Show them</button><button class="btn pri" data-go="route">${ic("pin")}Plan route</button></div></div>` : ""}<button class="btn full" style="margin-bottom:8px;justify-content:center" data-a="scan">${ic("qr")}Scan park QR to check in</button><input class="search" id="q" type="search" placeholder="Search ${SITES.length} parks and pools" value="${esc(q)}" autocomplete="off">
     <div class="chips">${[["all", "All"], ["parks", "Parks"], ["pools", "Pools"], ["overdue", `Overdue (${over})`], ["play", "Playgrounds"], ["route", "Today's route"]].map(c => `<button data-f="${c[0]}" class="${filt === c[0] ? "on" : ""}">${c[1]}</button>`).join("")}</div>
     <div class="note">${pos ? "Nearest first." : "Turn on location to sort nearest first and get check-in prompts."} Red = not visited in ${odPark()} days.</div>
     <div class="list" id="lst">${rows || `<div class="empty">No match.</div>`}</div>`;
@@ -916,7 +1144,7 @@ const V = {
     const issuesHtml = `<h2>Issues</h2>${oi.length ? oi.map(issueCard).join("") : `<div class="note">No open issues.</div>`}${fx.length ? `<h3>Recently fixed</h3>${fx.map(issueCard).join("")}` : ""}`;
     const all = []; for (const k of ["checkins", "issues", "checks"]) D.rows[k].forEach((r, j) => all.push({k, j, r}));
     all.sort((a, b) => sortKey(b) - sortKey(a));
-    return `${issuesHtml}<h2>Recent entries</h2><div class="list">${all.slice(0, 60).map(e => { const r = e.r;
+    return `${wrapCard()}${issuesHtml}<h2>Recent entries</h2><div class="list">${all.slice(0, 60).map(e => { const r = e.r;
       const what = e.k === "checkins" ? `Visit ${esc(r[1])}–${esc(r[3])} · ${esc(r[4])} min` : e.k === "issues" ? `Issue: ${esc(r[3])}` : `Safety check: ${esc(r[3])}`;
       return `<div class="item"><div class="t"><div class="n">${esc(r[2])}</div><div class="s">${esc(r[0])} · ${what}${(e.k === "issues" ? r[7] : e.k === "checkins" ? r[5] : "") ? " · " + esc(e.k === "issues" ? r[7] : r[5]) : ""}</div>${e.k === "issues" && photoNames(r).length ? `<div class="thumbs sm">${photoNames(r).map(n => `<button class="thumb" data-view="${esc(n)}"><img data-ph="${esc(n)}" alt="Issue photo"></button>`).join("")}</div>` : ""}</div><button class="btn ghost" style="min-height:44px" data-del="${e.k}:${e.j}">Delete</button></div>`; }).join("") || `<div class="empty">Nothing yet. Check in at a park to start.</div>`}</div>`;
   },
@@ -929,7 +1157,7 @@ const V = {
       <button class="btn pri full" style="margin-top:10px" data-a="pdfShare">${ic("send")}Email PDF report</button><button class="btn ghost full" style="margin-top:8px" data-a="pdfSave">Save PDF to phone</button>
       <div class="note">Opens your phone's share menu: pick Gmail or Outlook and your supervisor. The PDF has the summary, issues with before and after photos, failed safety checks, check-ins and pool readings.</div></div>`;
     setTimeout(async () => { const st = await photoStats(), el = $("phStat"); if (el) el.textContent = st.n ? `${st.n} photo${st.n === 1 ? "" : "s"}, ${kb(st.bytes)}` : "No photos yet"; }, 0);
-    return `${monthHtml}<h2>Files</h2><div class="list">${PARK_FILES.map(f => fileRow(f[0], f[1])).join("")}
+    return `${supBanner()}${monthHtml}${toolsCard()}<h2>Files</h2><div class="list">${PARK_FILES.map(f => fileRow(f[0], f[1])).join("")}
     <div class="item"><div class="t"><div class="n">Issue photos.zip</div><div class="s" id="phStat">…</div></div><button class="btn ghost" style="min-height:44px" data-a="zipSave">Save</button><button class="btn ghost" style="min-height:44px" data-a="zipShare">Share</button></div></div>
     <div class="note">CSV columns match the T-Deck's /parks files and the tracker sheet. In Issues.csv the Photo column names each picture in the zip.</div>
     <h3>Settings</h3><div class="card"><label class="f">Your name (for ParkUniverse)<input id="sName" value="${esc(D.name)}" autocomplete="name"></label>
@@ -944,7 +1172,7 @@ const V = {
   board() {
     const h = D.pool.hold;
     const opl = overduePools();
-    return `${h ? holdCard() : ""}${poolVisitCard()}${opl.length ? `<div class="card banner"><b>${opl.length} open pool${opl.length === 1 ? "" : "s"} overdue</b><div class="small muted">No check-in or reading in ${D.odPool} days: ${opl.map(i => esc(POOLS[i].name)).join(", ")}</div></div>` : ""}<h2>${POOLS.filter((p, i) => pstat(i) === 1).length} of ${POOLS.length} pools open</h2><div class="board">${POOLS.map((p, i) => {
+    return `${wxBanner()}${h ? holdCard() : ""}${poolVisitCard()}${supBanner()}${opl.length ? `<div class="card banner"><b>${opl.length} open pool${opl.length === 1 ? "" : "s"} overdue</b><div class="small muted">No check-in or reading in ${D.odPool} days: ${opl.map(i => esc(POOLS[i].name)).join(", ")}</div></div>` : ""}<h2>${POOLS.filter((p, i) => pstat(i) === 1).length} of ${POOLS.length} pools open</h2><div class="board">${POOLS.map((p, i) => {
       const L = latest(i), s = pstat(i), due = isDue(i), il = incLeft(i);
       return `<button class="pool s${s}" data-pool="${i}"><div class="n">${esc(p.name)}</div><div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill ${s === 1 ? "ok" : s === 4 ? "bad" : s === 3 ? "warn" : s === 2 ? "org" : ""}">${STAT[s]}</span>${due ? `<span class="pill bad">Test due</span>` : ""}${s === 1 && bad(L) ? `<span class="pill bad">Out of range</span>` : ""}${drifts(i).map(x => `<span class="pill warn">${x.what} ${x.dir === "up" ? "rising" : "falling"}</span>`).join("")}</div>
       ${L ? `<div class="chem"><span class="c${rFC(L.fc)}">FC <b>${fv(L.fc) || "–"}</b></span><span class="c${rPH(L.ph)}">pH <b>${fv(L.ph) || "–"}</b></span></div><div class="small muted">${ago(L.t)}</div>` : `<div class="small muted">No reading yet</div>`}
@@ -954,7 +1182,7 @@ const V = {
   pool() {
     const i = curPool, p = POOLS[i], L = latest(i), s = pstat(i), here = D.pool.cur && D.pool.cur.i === i, x = D.pool.inc[i];
     tickDay(); const tk = (D.pool.ticks[i] || []).length;
-    return `<button class="btn ghost" data-go="board" style="min-height:44px">‹ Board</button><h2>${esc(p.name)}</h2>
+    return `<button class="btn ghost" data-go="board" style="min-height:44px">‹ Board</button><h2>${esc(p.name)}</h2>${wxBanner()}
     <div class="row" style="flex-wrap:wrap"><span class="pill ${s === 1 ? "ok" : s === 4 ? "bad" : s === 3 ? "warn" : ""}">${STAT[s]}</span>${isDue(i) ? `<span class="pill bad">Test due</span>` : ""}<span class="pill">${tk} of ${TASKS.length} checks today</span>${dTo("pool", i) >= 0 ? `<span class="pill">${fmtDist(dTo("pool", i))}</span>` : ""}</div>
     <div class="card">${L ? `<div class="chem" style="font-size:19px"><span class="c${rFC(L.fc)}">Free Cl <b>${fv(L.fc) || "–"}</b></span><span class="c${rCC(L.cc)}">Comb <b>${fv(L.cc) || "–"}</b></span><span class="c${rPH(L.ph)}">pH <b>${fv(L.ph) || "–"}</b></span><span>Temp <b>${fv(L.temp) || "–"}</b>°F</span></div><div class="small muted">Last reading ${ago(L.t)}</div>` : `<div class="muted">No reading yet.</div>`}</div>
     ${drifts(i).map(d => `<div class="card banner"><b>${d.what} drifting ${d.dir}</b><div class="small muted">At this rate it will be about ${d.next} by this time tomorrow, outside your range. Check the feeder or dose.</div></div>`).join("")}
@@ -983,7 +1211,7 @@ const V = {
     return `<h2>Today's report</h2><button class="btn pri full" data-a="shareRep">${ic("send")}Share report</button><button class="btn ghost full" style="margin-top:8px" data-a="copyRep">Copy report</button><div class="note">Share opens your phone's share menu: pick Messages, Gmail, WhatsApp or any app, then pick who gets it. It arrives as plain text they can read right in the message.</div><pre class="rep" id="rep">${esc(txt)}</pre>`;
   },
   pmore() {
-    return `<h2>Files</h2><div class="list">${POOL_FILES.map(f => fileRow(f[0], f[1])).join("")}</div><div class="note">Same columns as the T-Deck's /pools files (PoolCommand's columns for readings).</div>
+    return `${supBanner()}${toolsCard(1)}<h2>Files</h2><div class="list">${POOL_FILES.map(f => fileRow(f[0], f[1])).join("")}</div><div class="note">Same columns as the T-Deck's /pools files (PoolCommand's columns for readings).</div>
     <h3>Settings</h3><div class="card">
     <label class="f">Initials<input id="st_initials" value="${esc(S().initials)}" maxlength="6"></label>
     <div class="two"><label class="f">Free Cl low<input id="st_fcLo" inputmode="decimal" value="${fv(S().fcLo)}"></label><label class="f">Free Cl high<input id="st_fcHi" inputmode="decimal" value="${fv(S().fcHi)}"></label>
@@ -992,7 +1220,7 @@ const V = {
     <label class="f">Weather hold (min)<input id="st_holdMin" inputmode="numeric" value="${S().holdMin}"></label><label class="f">Chlorine type<select id="st_clType"><option value="liquid">Liquid</option><option value="calhypo" ${S().clType === "calhypo" ? "selected" : ""}>Cal-hypo</option></select></label>
     <label class="f">Chlorine %<input id="st_clPct" inputmode="decimal" value="${fv(S().clPct)}"></label><label class="f">Acid %<input id="st_acidPct" inputmode="decimal" value="${fv(S().acidPct)}"></label></div>
     <div class="pf"><div><b>GPS check-in</b><div class="small muted">Ask "Check in?" when you reach a pool.</div></div><div class="seg"><button data-a="paOn" class="${D.pool.autoAsk ? "on" : ""}">On</button><button data-a="paOff" class="${D.pool.autoAsk ? "" : "on"}">Off</button></div></div>
-    <button class="btn pri full" data-a="saveSet" style="margin-top:12px">Save settings</button></div>${backupCard()}`;
+    ${fld("windMax", "Warn at wind gusts of (mph)", String(D.windMax || 30), "numeric")}<button class="btn pri full" data-a="saveSet" style="margin-top:12px">Save settings</button></div>${backupCard()}`;
   }
 };
 const to24 = c => { const m = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(c || ""); if (!m) return c || "00:00"; let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return String(h).padStart(2, "0") + ":" + m[2]; };
@@ -1009,15 +1237,16 @@ function assetList(i) {
   return `<h3>Assets here (${here.length})</h3><div class="list">${here.map(a => { const r = rank(a), d = pos ? dist(pos.lat, pos.lon, a[6], a[7]) : -1;
     return `<div class="item"><div class="t"><div class="n">${esc(PUT.types[a[1]] || a[1])}${a[4] ? " · " + esc(a[4]) : ""}</div><div class="s">${esc((PUT.layers[a[2]] || [a[2]])[0])}${a[8] ? " · " + esc(a[8]) : ""}</div></div>${a[5] ? `<span class="pill ${r <= 0 ? "ok" : r === 1 ? "warn" : "bad"}">${esc(a[5])}</span>` : ""}<div class="dist">${fmtDist(d)}</div></div>`; }).join("")}</div>`;
 }
-function puCard() { const n = D.park.queue.length, u = D.park.pu, ni = (D.park.iq || []).length; return `<div class="card"><b>ParkUniverse</b><div class="small muted">${n} check-in${n === 1 ? "" : "s"}, ${ni} issue${ni === 1 ? "" : "s"} and ${(D.park.cq || []).length} safety check${(D.park.cq || []).length === 1 ? "" : "s"} waiting to send. ${D.park.puLast ? "Last sync " + ago(D.park.puLast) + ": " + Object.keys(u.ren).length + " renamed, " + u.extra.length + " new parks and places, " + (D.park.assets || []).length + " assets." : "Not synced yet."}</div><button class="btn full" style="margin-top:10px" data-a="pu">${ic("send")}Sync with ParkUniverse</button></div>`; }
+function puCard() { const n = D.park.queue.length, u = D.park.pu, ni = (D.park.iq || []).length; return `<div class="card"><b>ParkUniverse</b><div class="small muted">${n} check-in${n === 1 ? "" : "s"}, ${ni} issue${ni === 1 ? "" : "s"} and ${(D.park.cq || []).length} safety check${(D.park.cq || []).length === 1 ? "" : "s"} waiting to send. ${D.park.puLast ? "Last sync " + ago(D.park.puLast) + ": " + Object.keys(u.ren).length + " renamed, " + u.extra.length + " new parks and places, " + (D.park.assets || []).length + " assets." : "Not synced yet."}</div><button class="btn full" style="margin-top:10px" data-a="pu">${ic("send")}Sync with ParkUniverse</button>${D.puAuth ? `<div class="pf"><div><b>Auto sync</b><div class="small muted">Signed in as ${esc(D.puAuth.email)}. Sends new work by itself when there's signal.</div></div><div class="seg"><button data-a="asOn" class="${D.autoSync !== false ? "on" : ""}">On</button><button data-a="asOff" class="${D.autoSync === false ? "on" : ""}">Off</button></div></div><button class="btn ghost full" style="margin-top:6px" data-a="puOut">Sign out of ParkUniverse</button>` : `<div class="note">Sync once and stay signed in to have it send by itself.</div>`}</div>`; }
 function holdCard() { const h = D.pool.hold, l = holdLeft(); return `<div class="card hold"><div class="small">Weather hold · ${h.n} strike${h.n === 1 ? "" : "s"} · started ${stamp(h.start).clock}</div><div class="clock" id="holdClock">${l > 0 ? mmss(l) : "Clear"}</div><div class="small muted">${l > 0 ? "Pools stay closed until the clock runs out." : "No strikes for " + S().holdMin + " minutes. You can reopen."}</div><div class="grid"><button class="btn" data-a="strike">${ic("storm")}Strike again</button><button class="btn pri" data-a="holdEnd">End hold, reopen</button></div></div>`; }
 function poolVisitCard() { const c = D.pool.cur; if (!c) return ""; return `<div class="card visit"><div class="small">Checked in since ${esc(c.arrived)}</div><div class="big">${esc(POOLS[c.i].name)}</div><div class="grid"><button class="btn" data-pool="${c.i}">Open pool</button><button class="btn pri" data-a="pOut">${ic("door")}Check out</button></div></div>`; }
 
 // ---------- Sheets (forms) ----------
 function open(s) { sheet = s; drawSheet(); }
-function close() { sheet = null; drawSheet(); }
+function close() { scanStop(); if (rec) rec.stop(); sheet = null; drawSheet(); }
 function drawSheet() {
   if (!sheet) { $("layer").innerHTML = ""; return; }
+  if (sheet.live && $("scanV")) return;
   $("layer").innerHTML = `<div class="sheet" data-a="bg"><div role="dialog" aria-modal="true"><div class="top"><h2>${esc(sheet.title)}</h2><button class="x" data-a="close" aria-label="Close">×</button></div>${sheet.html()}</div></div>`;
   const f = $("layer").querySelector("input:not([type=hidden]),textarea"); if (f && sheet.focus) f.focus(); fillThumbs($("layer"));
 }
@@ -1038,7 +1267,7 @@ const SH = {
     <div class="bapair">${x.before ? `<figure class="ba"><img src="${x.before}" alt="Before photo"><figcaption>Before</figcaption></figure>` : `<figure class="ba"><div class="nopic">No photo</div><figcaption>Before</figcaption></figure>`}
     <figure class="ba">${this.photos[0] ? `<img src="${this.photos[0].url}" alt="After photo">` : `<div class="nopic">Take an after photo</div>`}<figcaption>After</figcaption></figure></div>
     <div class="grid" style="margin-top:8px"><label class="btn">${ic("camera")}Take after photo<input type="file" id="fxCam" accept="image/*" capture="environment" hidden></label><label class="btn">${ic("image")}From gallery<input type="file" id="fxLib" accept="image/*" hidden></label></div>
-    <label class="f">What was done (optional)<textarea id="fxNote">${esc(this.note || "")}</textarea></label>
+    <label class="f">What was done (optional)<textarea id="fxNote">${esc(this.note || "")}</textarea></label>${micBtn("fxNote")}
     <button class="btn pri full" style="margin-top:12px" data-a="fixSave">${ic("check")}Save as fixed</button><div class="note">Sync sends it to the Field Report as Done, with the after photo.</div>`; }}; },
   trends() { const i = curPool; return {title: "Trends · " + POOLS[i].name, html: () => `${drifts(i).map(d => `<div class="card banner"><b>${d.what} drifting ${d.dir}</b><div class="small muted">About ${d.next} by this time tomorrow.</div></div>`).join("")}
     <h3>Free chlorine (ppm)</h3>${lineChart(i, "fc")}<h3>pH</h3>${lineChart(i, "ph")}<div class="note">Last 14 days. The shaded band is your target range (More, Settings). Red dots are out of range.</div>`}; },
@@ -1049,7 +1278,7 @@ const SH = {
     <h3>About WAAS</h3><div class="card" style="text-align:left"><p style="margin-top:0">WAAS is free correction data that GPS satellites over North America broadcast. Most phones made in the last several years use it on their own whenever they can see a WAAS satellite, which sits low in the southern sky. A web app can't switch it on or off, so there's nothing to install.</p>
     <p>To get the best accuracy on your phone:</p><ul style="margin:0;padding-left:20px"><li>Settings › Location: turn on Location, and Google Location Accuracy (Android) or Precise Location for this site (iPhone).</li><li>Keep a clear view of the sky, especially to the south.</li><li>Wait 20 to 30 seconds after opening the app for the reading to settle.</li><li>Use "Save a precise spot" above at each park once.</li></ul></div>`; }}; },
   photo(n) { return {title: "Photo", html: () => `<img class="photo-full" data-ph="${esc(n)}" alt="Issue photo"><div class="note">${esc(n)}</div><div class="grid" data-n="${esc(n)}"><button class="btn" data-a="phSave">Save</button><button class="btn" data-a="phShare">Share</button></div>`}; },
-  issue() { return {title: "Report issue", photos: [], pick: 0, html() { return `<div class="list">${ISSUES.map((x, k) => `<label class="item"><input type="radio" name="iss" value="${k}" ${k === this.pick ? "checked" : ""} style="width:22px;height:22px">${esc(x)}</label>`).join("")}</div><label class="f">Note (optional)<textarea id="iNote">${esc(this.note || "")}</textarea></label>
+  issue() { return {title: "Report issue", photos: [], pick: 0, html() { return `<div class="list">${ISSUES.map((x, k) => `<label class="item"><input type="radio" name="iss" value="${k}" ${k === this.pick ? "checked" : ""} style="width:22px;height:22px">${esc(x)}</label>`).join("")}</div><label class="f">Note (optional)<textarea id="iNote">${esc(this.note || "")}</textarea></label>${micBtn("iNote")}
     <h3>Photos${this.photos.length ? " (" + this.photos.length + ")" : ""}</h3>
     <div class="thumbs">${this.photos.map((p, k) => `<div class="thumb"><img src="${p.url}" alt="Photo ${k + 1}"><button class="rm" data-rmph="${k}" aria-label="Remove photo ${k + 1}">×</button></div>`).join("")}</div>
     <div class="grid" style="margin-top:8px"><label class="btn">${ic("camera")}Take photo<input type="file" id="phCam" accept="image/*" capture="environment" hidden></label><label class="btn">${ic("image")}From gallery<input type="file" id="phLib" accept="image/*" multiple hidden></label></div>
@@ -1057,15 +1286,15 @@ const SH = {
     <button class="btn pri full" style="margin-top:12px" data-a="issueSave">Save issue${this.photos.length ? " with " + this.photos.length + " photo" + (this.photos.length === 1 ? "" : "s") : ""}</button>`; }}; },
   safety() {
     const pool = SITES[D.park.cur.i].type === "Pool", n = pool ? 5 : 4;
-    return {title: "Safety check", ans: Array(n).fill(1), html() { return `${CHECKS.slice(0, n).map((c, k) => `<div class="pf"><b>${esc(c)}</b><div class="seg"><button data-pf="${k}:1" class="${this.ans[k] === 1 ? "on" : ""}">Pass</button><button data-pf="${k}:2" class="${this.ans[k] === 2 ? "on fail" : ""}">Fail</button></div></div>`).join("")}<label class="f">Note (optional)<textarea id="cNote"></textarea></label><button class="btn pri full" style="margin-top:12px" data-a="checkSave">Save safety check</button>`; }};
+    return {title: "Safety check", ans: Array(n).fill(1), html() { return `${CHECKS.slice(0, n).map((c, k) => `<div class="pf"><b>${esc(c)}</b><div class="seg"><button data-pf="${k}:1" class="${this.ans[k] === 1 ? "on" : ""}">Pass</button><button data-pf="${k}:2" class="${this.ans[k] === 2 ? "on fail" : ""}">Fail</button></div></div>`).join("")}<label class="f">Note (optional)<textarea id="cNote"></textarea></label>${micBtn("cNote")}<button class="btn pri full" style="margin-top:12px" data-a="checkSave">Save safety check</button>`; }};
   },
-  note() { return {title: "Visit note", focus: 1, html: () => `<label class="f">Saved with this visit's check-in row<textarea id="vNote">${esc(D.park.cur.note)}</textarea></label><button class="btn pri full" style="margin-top:12px" data-a="noteSave">Save note</button>`}; },
+  note() { return {title: "Visit note", focus: 1, html: () => `<label class="f">Saved with this visit's check-in row<textarea id="vNote">${esc(D.park.cur.note)}</textarea></label>${micBtn("vNote")}<button class="btn pri full" style="margin-top:12px" data-a="noteSave">Save note</button>`}; },
   snow() { return {title: "Snow depth", focus: 1, html: () => `${fld("vSnow", "Inches", D.park.cur.snow)}<button class="btn pri full" style="margin-top:12px" data-a="snowSave">Save</button>`}; },
-  pu() { return {title: "Sync with ParkUniverse", html: () => `<p class="muted">Signs in, sends ${D.park.queue.length} waiting check-in(s) (to the storm run if one is open) and ${(D.park.iq || []).length} issue(s) to Field Reports, then gets park names, new parks and places, moved pins and assets, like the T-Deck's Sync. Your password isn't saved.</p>${fld("puE", "Email", D.email, "email")}<label class="f">Password<input id="puP" type="password" autocomplete="current-password"></label><button class="btn pri full" style="margin-top:12px" data-a="puGo">${ic("send")}Sync</button><div id="puMsg" class="note"></div>`}; },
+  pu() { return {title: "Sync with ParkUniverse", html: () => `<p class="muted">Signs in, sends ${D.park.queue.length} waiting check-in(s) (to the storm run if one is open) and ${(D.park.iq || []).length} issue(s) to Field Reports, then gets park names, new parks and places, moved pins and assets, like the T-Deck's Sync. Also sends pool readings, logs and visits and the supply list. Your password isn't saved.</p>${fld("puE", "Email", D.email, "email")}<label class="f">Password<input id="puP" type="password" autocomplete="current-password"></label><label class="pf" style="justify-content:center;gap:10px"><input type="checkbox" id="puStay" ${D.stay !== false ? "checked" : ""} style="width:24px;height:24px"><span>Stay signed in, so new work sends by itself whenever there's signal</span></label><button class="btn pri full" style="margin-top:12px" data-a="puGo">${ic("send")}Sync</button><div id="puMsg" class="note"></div>`}; },
   reading() { const L = latest(curPool) || {}; return {title: "Reading · " + POOLS[curPool].name, html: () => `<div class="two">${fld("rFc", "Free Cl (ppm)", "")}${fld("rCc", "Comb Cl (ppm)", "")}${fld("rPh", "pH", "")}${fld("rT", "Temp °F", "", "numeric")}</div><label class="f">Note<input id="rN"></label><div class="note">Last: FC ${fv(L.fc) || "–"}, CC ${fv(L.cc) || "–"}, pH ${fv(L.ph) || "–"}. Range FC ${fv(S().fcLo)}–${fv(S().fcHi)}, pH ${fv(S().phLo)}–${fv(S().phHi)}, CC under ${fv(S().ccMax)}.</div><div id="fErr" class="note c2"></div><button class="btn pri full" style="margin-top:12px" data-a="readSave">Save reading</button>`}; },
   status() { return {title: "Status · " + POOLS[curPool].name, html: () => `<div class="list">${[1, 0, 2].map(s => `<button class="item" data-st="${s}"><div class="t"><div class="n">${STAT[s]}</div></div>${pstat(curPool) === s ? `<span class="pill ok">now</span>` : ""}</button>`).join("")}</div><div class="note">Weather hold and incidents have their own buttons.</div>`}; },
   ptasks() { tickDay(); return {title: "Opening checks", html: () => { const t = D.pool.ticks[curPool] || []; return `${TASKS.map((x, k) => `<button class="tick ${t.includes(k) ? "on" : ""}" data-tk="${k}"><span class="box">${t.includes(k) ? "✓" : ""}</span>${esc(x)}</button>`).join("")}<button class="btn pri full" style="margin-top:12px" data-a="tasksSave">Save checks (${t.length} of ${TASKS.length})</button>`; }}; },
-  plog() { return {title: "Log · " + POOLS[curPool].name, html: () => `<label class="f">Type<select id="lT">${LOGTYPES.map(t => `<option>${t}</option>`).join("")}</select></label><label class="f">What happened<textarea id="lX"></textarea></label><button class="btn pri full" style="margin-top:12px" data-a="logSave">Save to log</button>`}; },
+  plog() { return {title: "Log · " + POOLS[curPool].name, html: () => `<label class="f">Type<select id="lT">${LOGTYPES.map(t => `<option>${t}</option>`).join("")}</select></label><label class="f">What happened<textarea id="lX"></textarea></label>${micBtn("lX")}<button class="btn pri full" style="margin-top:12px" data-a="logSave">Save to log</button>`}; },
   filter() { const info = D.pool.info[curPool] || {}; return {title: "Filter and flow", html: () => `<div class="two">${fld("fIn", "In psi", "")}${fld("fOut", "Out psi", "")}</div>${fld("fFlow", "Flow gpm", "", "numeric")}<label class="f">Backwashed?<select id="fBw"><option>No</option><option>Yes</option></select></label><label class="f">Note<input id="fN"></label><div class="note">${info.cleanPsi != null ? "Clean difference " + fv(info.cleanPsi) + " psi." : "Mark a reading after a backwash to set the clean difference."}</div><div id="fErr" class="note c2"></div><button class="btn pri full" style="margin-top:12px" data-a="filterSave">Save</button>`}; },
   water() { const L = latest(curPool) || {}; return {title: "Water balance (LSI)", html: () => `<div class="two">${fld("wPh", "pH", fv(L.ph))}${fld("wT", "Temp °F", fv(L.temp))}${fld("wTa", "Alkalinity", "")}${fld("wCh", "Calcium", "")}${fld("wCya", "CYA", "0")}${fld("wTds", "TDS", "1000")}</div><div id="fErr" class="note c2"></div><button class="btn pri full" style="margin-top:12px" data-a="waterSave">Work out LSI</button><div id="wRes"></div>`}; },
   count() { const info = D.pool.info[curPool] || {}; return {title: "Bather count", focus: 1, html: () => `${fld("bN", "Swimmers in the water", "", "numeric")}<div class="note">${info.capacity ? "Capacity " + info.capacity : "Set capacity under Pool size."}</div><button class="btn pri full" style="margin-top:12px" data-a="countSave">Save count</button>`}; },
@@ -1106,7 +1335,7 @@ const A = {
   stormStart() { const t = Date.now(); D.park.storm = {id: "run-" + t.toString(36) + Math.random().toString(36).slice(2, 7), start: t, pu: ""}; save(); toast("Storm started"); render(); },
   stormEnd(e) { if (!e.target.dataset.armed) { e.target.dataset.armed = 1; e.target.textContent = "Press again to end the storm"; return; } D.park.storm = null; save(); toast("Storm ended"); render(); },
   pu() { open(SH.pu()); },
-  async puGo(e) { const em = val("puE").trim(), pw = val("puP"); if (!em || !pw) { $("puMsg").textContent = "Enter email and password."; return; } D.email = em; save(); e.target.disabled = true; $("puMsg").textContent = "Syncing…";
+  async puGo(e) { const em = val("puE").trim(), pw = val("puP"); if (!em || !pw) { $("puMsg").textContent = "Enter email and password."; return; } D.email = em; D.stay = !!($("puStay") || {}).checked; if (!D.stay) D.puAuth = null; save(); e.target.disabled = true; $("puMsg").textContent = "Syncing…";
     try { const m = await puSync(em, pw); close(); toast(m); render(); } catch (x) { if (/^Couldn't get/.test(x.message)) { D.park.queue.length || render(); } $("puMsg").textContent = x.message && !/fetch/i.test(x.message) ? x.message : "No internet, or this page can't reach ParkUniverse."; e.target.disabled = false; } },
   autoOn() { D.auto = true; save(); render(); }, clrOn() { D.keepAfterSync = false; save(); render(); }, clrOff() { D.keepAfterSync = true; save(); render(); }, autoOff() { D.auto = false; save(); render(); },
   paOn() { D.pool.autoAsk = true; save(); render(); }, paOff() { D.pool.autoAsk = false; save(); render(); },
@@ -1183,7 +1412,64 @@ const A = {
   async shareRep() { const t = $("rep").textContent; try { if (navigator.share) { await navigator.share({title: "Pool report " + stamp().iso, text: t}); return; } } catch (e) { if (e.name === "AbortError") return; } copyText(t); },
   saveSet() { const s = S(); s.initials = val("st_initials").trim(); for (const k of ["fcLo", "fcHi", "phLo", "phHi", "ccMax", "testHrs", "holdMin", "clPct", "acidPct"]) { const v = num(val("st_" + k)); if (!isNaN(v) && v > 0) s[k] = v; } s.clType = val("st_clType"); save(); toast("Settings saved"); render(); }
 };
+// ---------- Views, sheets and actions for 1-7 ----------
+function toolsCard(pools) {
+  const l = supLow().length;
+  return `<h2>Tools</h2><div class="grid"><button class="btn" data-go="time">${ic("cal")}Time sheet</button><button class="btn" data-go="supplies">${ic("box")}Supplies${l ? ` (${l} low)` : ""}</button>
+    ${pools ? "" : `<button class="btn" data-a="qrPdf" style="grid-column:1/-1">${ic("qr")}Print park QR codes</button>`}</div>`;
+}
+Object.assign(V, {
+  supplies() {
+    const it = D.sup.items, used = D.sup.use.slice(-15).reverse();
+    return `<button class="btn ghost" data-go="${D.mode === "pools" ? "pmore" : "more"}" style="min-height:44px">‹ More</button><h2>Supplies</h2>${supBanner().replace(/<button[^]*?<\/button>/, "")}
+    <div class="list">${it.map(x => `<div class="item sup"><div class="t"><button class="lnk" data-a="supEdit" data-id="${x.id}"><div class="n">${esc(x.name)}</div><div class="s">${esc(x.cat)} · low at ${fv(x.low)} ${esc(x.unit)}</div></button></div>
+      <span class="pill ${x.qty <= x.low ? "bad" : ""}">${fv(x.qty)} ${esc(x.unit)}</span>
+      <div class="row" style="gap:6px;justify-content:center"><button class="btn ghost sq" data-a="supMinus" data-id="${x.id}" aria-label="One less">−</button><button class="btn ghost sq" data-a="supPlus" data-id="${x.id}" aria-label="One more">+</button><button class="btn pri" style="min-height:44px" data-a="supUse" data-id="${x.id}">Use</button></div></div>`).join("")}</div>
+    <div class="grid" style="margin-top:10px"><button class="btn" data-a="supAdd">${ic("box")}Add item</button><button class="btn" data-a="supShare">${ic("send")}Share list</button></div>
+    <div class="note">Use takes it off the count and records where. + and − fix the count after a delivery or a recount. Low items show on the Board and More. Synced to ParkUniverse.</div>
+    ${used.length ? `<h3>Recently used</h3><div class="list">${used.map(u => { const x = supItem(u[1]) || {name: u[1], unit: ""}; return `<div class="item"><div class="t"><div class="n">${fv(u[2])} ${esc(x.unit)} ${esc(x.name)}</div><div class="s">${esc(stamp(u[0]).us)} ${esc(stamp(u[0]).clock)}${u[3] ? " · " + esc(u[3]) : ""}${u[4] ? " · " + esc(u[4]) : ""}</div></div></div>`; }).join("")}</div>` : ""}`;
+  },
+  time() {
+    const p = D.tsPer || "this", T = timesheet(p), h = m => (m / 60).toFixed(2);
+    return `<button class="btn ghost" data-go="${D.mode === "pools" ? "pmore" : "more"}" style="min-height:44px">‹ More</button><h2>Time sheet</h2>
+    <div class="card"><label class="f">Pay period<select id="tsPer">${[["this", "This week"], ["last", "Last week"], ["two", "Last 2 weeks"], ["month", "This month"], ["pmonth", "Last month"]].map(x => `<option value="${x[0]}" ${p === x[0] ? "selected" : ""}>${x[1]}</option>`).join("")}</select></label>
+    <div class="facts"><div><b>${h(T.span)}</b><span>hours, first in to last out</span></div><div><b>${h(T.on)}</b><span>hours on site</span></div><div><b>${T.days.length}</b><span>days worked</span></div></div>
+    <button class="btn pri full" style="margin-top:10px" data-a="tsShare">${ic("send")}Send time sheet</button><button class="btn ghost full" style="margin-top:8px" data-a="tsSave">Save to phone</button>
+    <div class="note">A spreadsheet (CSV) that opens in Excel or Google Sheets: one line per day, then every stop. Weeks start Monday. ${D.name ? "" : "Add your name under More > Settings so it's on the sheet."}</div></div>
+    <div class="list">${T.days.slice().reverse().map(x => `<div class="item"><div class="t"><div class="n">${new Date(x.d + "T12:00:00Z").toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric", timeZone: "UTC"})}</div><div class="s">${esc(stamp(x.first).clock)} to ${esc(stamp(x.last).clock)} · ${x.v.length} stop${x.v.length === 1 ? "" : "s"} · ${hm(x.on)} on site</div></div><span class="pill">${h(x.span)} h</span></div>`).join("") || `<div class="empty">No check-ins in ${esc(T.label.toLowerCase())}.</div>`}</div>`;
+  }
+});
+Object.assign(SH, {
+  scan() { return {title: "Scan park QR", live: 1, html: () => `<video id="scanV" class="scanv" playsinline muted></video><div id="scanMsg" class="note">Point the camera at a park's QR code. You can also scan it with the phone's own camera app.</div>`}; },
+  supUse(id) { const x = supItem(id); return {title: "Use · " + x.name, html: () => `${fld("suQ", `Amount (${x.unit})`, "1")}${fld("suW", "Where", curSite(), "text")}<label class="f">Note (optional)<textarea id="suN"></textarea></label>${micBtn("suN")}<div class="note">${fv(x.qty)} ${esc(x.unit)} on hand.</div><button class="btn pri full" style="margin-top:12px" data-a="supUseSave" data-id="${id}">Save</button>`}; },
+  supItem(id) { const x = id ? supItem(id) : {name: "", unit: "each", qty: 0, low: 1, cat: D.mode === "pools" ? "Pools" : "Parks"};
+    return {title: id ? "Edit · " + x.name : "Add supply", html: () => `${fld("siN", "Name", x.name, "text")}<div class="two">${fld("siU", "Unit (gal, lb, box…)", x.unit, "text")}${fld("siG", "Group", x.cat, "text")}${fld("siQ", "On hand", fv(x.qty))}${fld("siL", "Warn when at or below", fv(x.low))}</div>
+      <button class="btn pri full" style="margin-top:12px" data-a="supItemSave" data-id="${id || ""}">Save</button>${id ? `<button class="btn ghost full" style="margin-top:8px" data-a="supDel" data-id="${id}">Remove from list</button>` : ""}`}; }
+});
+const idOf = e => (e.target.closest("[data-id]") || {dataset: {}}).dataset.id;
+Object.assign(A, {
+  scan() { open(SH.scan()); scanStart(); },
+  async qrPdf(e) { const b = e.target.closest("button"); b.disabled = true; try { await saveFile("Park QR codes.pdf", await qrSheetPdf(), "application/pdf"); } catch (x) { toast("Couldn't make the QR sheet: " + x.message, true); } b.disabled = false; },
+  async wrapShare() { const t = wrapText(wrapUp(), stamp().us); try { if (navigator.share) { await navigator.share({title: "Daily wrap-up " + stamp().us, text: t}); return; } } catch (e) { if (e.name === "AbortError") return; } copyText(t); },
+  supPlus(e) { const x = supItem(idOf(e)); x.qty = +(x.qty + 1).toFixed(2); D.sup.dirty = true; save(); render(); },
+  supMinus(e) { const x = supItem(idOf(e)); x.qty = Math.max(0, +(x.qty - 1).toFixed(2)); D.sup.dirty = true; save(); render(); },
+  supUse(e) { open(SH.supUse(idOf(e))); }, supEdit(e) { open(SH.supItem(idOf(e))); }, supAdd() { open(SH.supItem("")); },
+  supUseSave(e) { const id = idOf(e), x = supItem(id), q = num(val("suQ")); if (!(q > 0)) return toast("Enter an amount", true);
+    x.qty = Math.max(0, +(x.qty - q).toFixed(2)); D.sup.use.push([Date.now(), id, q, val("suW").trim(), val("suN").trim().replace(/\n/g, " "), 0]); D.sup.dirty = true; save(); close();
+    toast(`Used ${fv(q)} ${x.unit} ${x.name}` + (x.qty <= x.low ? ` · only ${fv(x.qty)} left, time to reorder` : "")); render(); },
+  supItemSave(e) { const id = idOf(e), n = val("siN").trim(); if (!n) return toast("Enter a name", true);
+    const x = id ? supItem(id) : {id: "s" + Date.now().toString(36)}; Object.assign(x, {name: n, unit: val("siU").trim() || "each", cat: val("siG").trim() || "Parks", qty: Math.max(0, num(val("siQ")) || 0), low: Math.max(0, num(val("siL")) || 0)});
+    if (!id) D.sup.items.push(x); D.sup.dirty = true; save(); close(); render(); },
+  supDel(e) { const id = idOf(e); D.sup.items = D.sup.items.filter(x => x.id !== id); D.sup.dirty = true; save(); close(); render(); },
+  supShare() { shareFile("Supplies " + stamp().iso + ".csv", supCsv()); },
+  tsShare() { const T = timesheet(D.tsPer || "this"); shareFile(`Time sheet ${D.name ? D.name + " " : ""}${T.a} to ${T.b}.csv`, tsCsv(T)); },
+  tsSave() { const T = timesheet(D.tsPer || "this"); saveFile(`Time sheet ${D.name ? D.name + " " : ""}${T.a} to ${T.b}.csv`, tsCsv(T)); },
+  asOn() { D.autoSync = true; save(); render(); autoSync(true); }, asOff() { D.autoSync = false; save(); render(); },
+  puOut() { D.puAuth = null; save(); toast("Signed out of ParkUniverse on this phone"); render(); }
+});
+
 document.addEventListener("click", e => {
+  const mb = e.target.closest("[data-mic]"); if (mb) return micGo(mb);
   const t = e.target.closest("[data-fix],[data-rmph],[data-view],[data-a],[data-go],[data-site],[data-f],[data-pool],[data-del],[data-dl],[data-sh],[data-pf],[data-st],[data-tk],[data-inc-start]"); if (!t) return;
   const d = t.dataset;
   if (d.rmph) { sheet.note = val("iNote"); sheet.pick = +(document.querySelector("input[name=iss]:checked") || {value: 0}).value; const p = sheet.photos.splice(+d.rmph, 1)[0]; if (p) URL.revokeObjectURL(p.url); return drawSheet(); }
@@ -1213,6 +1499,8 @@ document.addEventListener("change", async e => {
   }
   if ((e.target.id === "fxCam" || e.target.id === "fxLib") && sheet && sheet.fixId) { const f = e.target.files[0]; if (!f) return; sheet.note = val("fxNote");
     try { const blob = await shrink(f); sheet.photos = [{blob, url: URL.createObjectURL(blob)}]; } catch (x) { toast(x.message, true); } return drawSheet(); }
+  if (e.target.id === "tsPer") { D.tsPer = e.target.value; save(); return render(); }
+  if (e.target.id === "windMax") { D.windMax = Math.max(10, +e.target.value || 30); save(); return; }
   if (e.target.id === "mSel") { D.mSel = e.target.value; save(); return render(); }
   if (e.target.id === "rPer") { D.rPer = e.target.value; save(); return; }
   if (e.target.id === "odPark" || e.target.id === "odPool") { const v = Math.round(num(e.target.value)); if (!(v >= 1 && v <= 120)) { toast("Days: a number from 1 to 120", true); return render(); } D[e.target.id] = v; D.notified = ""; save(); toast("Saved"); return; }
@@ -1232,7 +1520,7 @@ setInterval(() => {
   document.querySelectorAll("[data-inc]").forEach(el => { const l = incLeft(+el.dataset.inc); el.textContent = mmss(l); if (l <= 0) render(); });
 }, 1000);
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
-fxInit(); save(); render(); startGps(); alertOnce();
+fxInit(); save(); render(); startGps(); alertOnce(); hashIn(); setTimeout(() => autoSync(true), 4000);
 for (const k of ["park", "pool"]) { const c = (k === "park" ? D.park : D.pool).cur; if (c) { toast(`Still checked in at ${(k === "park" ? SITES : POOLS)[c.i].name} since ${c.arrived}`); wokeAt = Date.now(); break; } }
 }
 </script>
