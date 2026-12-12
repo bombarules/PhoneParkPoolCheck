@@ -44,3 +44,4 @@ v2.0: before/after photos on issues (Mark fixed, synced as Done with the after p
 v2.1: GPS accuracy in feet, GPS sheet (tap the GPS reading) with averaged precise spots and WAAS notes.
 v2.2: stays checked in through app close and phone restart; asks right away when the screen comes back on (with 'I got here when the screen went off'); optional keep-screen-on while checked in.
 v2.3: offline banner and auto sync when back online (stays signed in to ParkUniverse, password never saved), daily wrap-up on Recent, voice notes (Speak button), park QR codes (printable sheet, scan to check in), lightning and wind warning on the Pools board, supply list with low-stock warnings, time sheet export for payroll; sync now also sends pool readings, logs, pool visits and supplies to ParkUniverse.
+v2.3.1: opens from the saved copy after 3 seconds when signal is weak (no more stuck splash screen); a startup problem now shows a message with Reload app files instead of a blank screen.

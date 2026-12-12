@@ -159,6 +159,14 @@ header h1{flex:1 0 auto}
   <div class="seg" role="tablist"><button id="mParks" class="on">Parks</button><button id="mPools">Pools</button></div>
 </header>
 <main id="main"><div class="empty">Loading…</div></main>
+<script>
+// Safety net, separate from the app: if the app hasn't drawn its first screen after 8 seconds, offer a fix instead of a blank screen.
+window.ppcReset = async function () { try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {} location.reload(); };
+window.ppcErr = ""; window.addEventListener("error", e => { window.ppcErr = window.ppcErr || (e.message || "error") + (e.lineno ? " (line " + e.lineno + ")" : ""); });
+setTimeout(() => { const m = document.getElementById("main"); if (!m || !/^Loading/.test(m.textContent.trim())) return;
+  m.innerHTML = '<div class="card" style="margin-top:30px"><b>Park Pool Check didn\'t start</b><p class="small muted">' + (window.ppcErr ? "Error: " + String(window.ppcErr).replace(/[<>&]/g, "") + ". " : "") + 'Your data is safe on this phone. Tap Reload app files to get a fresh copy (needs signal).</p><button class="btn pri full" onclick="ppcReset()">Reload app files</button><button class="btn ghost full" style="margin-top:8px" onclick="location.reload()">Try again</button></div>'; }, 8000);
+</script>
+
 <nav id="nav"></nav>
 <div id="layer"></div>
 <script>
@@ -1520,7 +1528,10 @@ setInterval(() => {
   document.querySelectorAll("[data-inc]").forEach(el => { const l = incLeft(+el.dataset.inc); el.textContent = mmss(l); if (l <= 0) render(); });
 }, 1000);
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
-fxInit(); save(); render(); startGps(); alertOnce(); hashIn(); setTimeout(() => autoSync(true), 4000);
+// Start up step by step, so one problem never leaves a blank screen: anything that fails is shown with a fix button, and the rest still runs.
+function bootErr(where, x) { try { console.error(where, x); const m = $("main"); if (m && !m.querySelector(".boot")) m.insertAdjacentHTML("afterbegin", `<div class="card banner boot"><b>Something went wrong (${esc(where)})</b><div class="small muted">${esc(x && x.message || x)}. Your data is safe on this phone.</div><div class="grid"><button class="btn" onclick="location.reload()">Try again</button><button class="btn" onclick="ppcReset()">Reload app files</button></div></div>`); } catch (e) {} }
+for (const [n, f] of [["setup", fxInit], ["save", save], ["screen", render], ["GPS", startGps], ["alerts", alertOnce], ["QR link", hashIn]]) { try { f(); } catch (x) { bootErr(n, x); if (n === "screen") try { view = "list"; D.mode = "parks"; render(); } catch (y) {} } }
+setTimeout(() => autoSync(true), 4000);
 for (const k of ["park", "pool"]) { const c = (k === "park" ? D.park : D.pool).cur; if (c) { toast(`Still checked in at ${(k === "park" ? SITES : POOLS)[c.i].name} since ${c.arrived}`); wokeAt = Date.now(); break; } }
 }
 </script>
