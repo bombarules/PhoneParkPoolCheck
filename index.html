@@ -176,7 +176,7 @@ const SITES = [["Splash Landing","Pool",0.0,0.0,0,78],["Aviator","Pool",39.75821
 const POOLS = [["Splash Landing","splash-landing","Splash"],["Aviator","aviator","Aviator"],["F-15","f-15","F-15"],["Jet Stream","jet-stream","Jet Strm"],["Puddle Jumper","puddle-jumper","Puddle J"],["Maverick","maverick","Maverick"],["Runway 35","runway-35","Runway 35"]]
   .map(p => { const s = SITES.find(x => x.name === p[0] && x.type === 'Pool'); return {name: p[0], id: p[1], short: p[2], lat: s ? s.lat : 0, lon: s ? s.lon : 0}; });
 const BUILT = SITES.map(x => Object.assign({}, x));
-const ISSUES = ["Trash full", "Graffiti", "Broken bench", "Leak", "Light out", "Dog waste", "Other"];
+const ISSUES = ["Trash full", "Graffiti", "Broken bench", "Leak", "Light out", "Dog waste", "Playground", "Sign damaged", "Pool problem", "Event", "Other"];
 const CHECKS = ["Playgrounds", "Gates & fences", "Trash: Homeless", "Trash: Public", "Pool heat"];
 const OVERDUE_DAYS = 14, ARRIVE_GUESS = 90, ARRIVE_LEARNED = 45, LEAVE_M = 220, ARRIVE_HOLD = 20000, LEAVE_HOLD = 60000;
 const H = {
@@ -571,11 +571,20 @@ async function puGet(token) {
   D.park.pu = {ren, extra}; D.park.pinned = moved.map(m => m[0]); applyPu();
   for (const [k, la, lo] of moved) { if ((D.park.precise || {})[k]) continue; const sp = spotOf("park", k); if (!sp || dist(sp.lat, sp.lon, la, lo) > 10) D.park.learned[k] = [la, lo]; }
   D.park.assets = b.j.map(x => [x.id, x.type, x.layer, x.park || "", x.label || "", x.cond || "", +x.lat, +x.lng, x.notes || ""]);
+  // Zones (drawn in Park Universe, map type "zone") and sign visitor counts (pu_visits), last 30 days. Extras: a failure here never stops a sync.
+  try { const z = await puReq("GET", "/rest/v1/items?select=id,park,label,coords&deleted=eq.false&type=eq.zone&order=id&limit=1000", null, token);
+    if (z.code === 200 && Array.isArray(z.j)) D.park.zones = z.j.filter(x => x.park && Array.isArray(x.coords) && x.coords.length >= 3).map(x => [x.park, x.label || "Zone", x.coords]); } catch (e) {}
+  try { const since = new Date(Date.now() - 30 * 864e5).toISOString(), c = {}, wk = Date.now() - 7 * 864e5; let ok = false;
+    for (let from = 0; from < 20000; from += 1000) { const v = await puReq("GET", "/rest/v1/pu_visits?select=park,zone,created_at&created_at=gte." + encodeURIComponent(since) + "&order=created_at&offset=" + from + "&limit=1000", null, token);
+      if (v.code !== 200 || !Array.isArray(v.j)) break; ok = true;
+      for (const x of v.j) { const k = siteKey(x.park, true), e = c[k] = c[k] || {n: 0, w: 0, z: {}}, t = Date.parse(x.created_at); e.n++; if (t >= wk) e.w++; if (x.zone) e.z[x.zone] = (e.z[x.zone] || 0) + 1; }
+      if (v.j.length < 1000) break; }
+    if (ok) D.park.pv = {at: Date.now(), c}; } catch (e) {}
   save(); return {parks, assets: D.park.assets.length};
 }
 // Issues go to ParkUniverse as Field Reports ("frrep" items), the same record the Field Reports app makes.
 // Field Reports hold one photo, inline: the first photo goes there (1200 px), the rest are listed in the notes.
-const FR_CAT = {"Trash full": ["Trash Cans", "Low"], "Graffiti": ["Graffiti", "Medium"], "Broken bench": ["Parks", "Medium"], "Leak": ["Water irrigation", "Medium"], "Light out": ["Electrical", "Medium"], "Dog waste": ["Parks", "Low"], "Other": ["Parks", "Medium"]};
+const FR_CAT = {"Trash full": ["Trash Cans", "Low"], "Graffiti": ["Graffiti", "Medium"], "Broken bench": ["Parks", "Medium"], "Leak": ["Water irrigation", "Medium"], "Light out": ["Electrical", "Medium"], "Dog waste": ["Parks", "Low"], "Playground": ["Playground", "Medium"], "Sign damaged": ["Signs", "Low"], "Pool problem": ["Pools", "Medium"], "Event": ["Events", "Low"], "Other": ["Parks", "Medium"]};
 async function frPhoto(name) {
   const r = await PH.get(name).catch(() => null); if (!r) return "";
   const u = URL.createObjectURL(r.blob);
@@ -585,7 +594,7 @@ async function frPhoto(name) {
 async function puSendIssues(token, uid) {
   let n = 0;
   for (const q of [...D.park.iq]) {
-    const cm = FR_CAT[q.issue] || FR_CAT.Other, loc = puName(q.site), title = ((q.repeat >= 3 ? "Repeat (" + q.repeat + "x in 90 days): " : "") + q.issue + (q.note ? ": " + q.note.split("\n")[0] : "")).slice(0, 70);
+    const qs = SITES.find(x => x.name === q.site), cm0 = FR_CAT[q.issue] || FR_CAT.Other, cm = (qs && qs.type === "Pool") || /\bpool$/i.test(q.site) ? ["Pools", cm0[1]] : cm0, loc = puName(q.site), title = ((q.repeat >= 3 ? "Repeat (" + q.repeat + "x in 90 days): " : "") + q.issue + (q.note ? ": " + q.note.split("\n")[0] : "")).slice(0, 70);
     const photo = q.photos.length ? await frPhoto(q.photos[0]) : "";
     const notes = [q.note, "From Park Pool Check (phone) by " + (D.name || "phone"), q.photos.length > 1 ? "All " + q.photos.length + " photos are saved with this report in ParkUniverse's photos." : ""].filter(Boolean).join("\n");
     const doc = {created: new Date(q.t).toISOString(), by: uid, cat: cm[0], title, pri: q.repeat >= 3 ? "High" : cm[1], loc, contractor: "", resp: "", cn: "", cc: "", cp: "", ce: "", notes, photo};
@@ -955,11 +964,20 @@ function micGo(btn) {
 const appUrl = () => location.origin + location.pathname;
 const qrUrl = i => appUrl() + "#in=" + fixSlug(BUILT[i] ? BUILT[i].name : SITES[i].name);
 function siteFromQr(text) { const m = /#in=([a-z0-9-]+)/i.exec(text || ""); if (!m) return -1; return SITES.findIndex((s, i) => fixSlug(BUILT[i] ? BUILT[i].name : s.name) === m[1].toLowerCase() || fixSlug(s.name) === m[1].toLowerCase()); }
-function qrCheckIn(i) {
+// Park Universe's park signs (report.html?p=Park&z=Zone): the crew can scan them to check in, at the zone too.
+const siteKey = (n, strip) => { let k = String(n || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim(); return strip ? k.replace(/ (pool|park)$/, "") : k; };
+function signFromQr(text) { try { const u = new URL(text); if (!/report\.html$/i.test(u.pathname)) return null; const p = (u.searchParams.get("p") || "").trim(); return p ? {park: p.slice(0, 120), zone: (u.searchParams.get("z") || "").trim().slice(0, 80)} : null; } catch (e) { return null; } }
+function siteByName(name) { for (const strip of [false, true]) { const k = siteKey(name, strip); if (!k) return -1;
+  const i = SITES.findIndex((s, j) => [s.name, s.alias, BUILT[j] && BUILT[j].name, puName(s.name), s.type === "Pool" ? s.name + " Pool" : ""].some(n => n && siteKey(n, strip) === k)); if (i >= 0) return i; } return -1; }
+function qrText(txt) { const sg = signFromQr(txt); if (!sg) return qrCheckIn(siteFromQr(txt));
+  const i = siteByName(sg.park); if (i < 0) { toast("The sign is for " + sg.park + ", which isn't in your park list yet. Sync with ParkUniverse to get new parks.", true); return; }
+  qrCheckIn(i, sg.zone); }
+function qrCheckIn(i, zone) {
   if (i < 0) { toast("That QR code isn't one of your parks", true); return; }
-  D.mode = "parks"; if (D.park.cur && D.park.cur.i === i) { toast("Already checked in at " + SITES[i].name); return go("list"); }
+  const zn = zone ? "Zone: " + zone : "", setZone = () => { if (zn && D.park.cur && !String(D.park.cur.note || "").includes(zn)) { D.park.cur.note = D.park.cur.note ? D.park.cur.note + " · " + zn : zn; save(); } };
+  D.mode = "parks"; if (D.park.cur && D.park.cur.i === i) { setZone(); toast("Already checked in at " + SITES[i].name + (zone ? " (" + zone + ")" : "")); return go("list"); }
   if (D.park.cur) checkOut("park");
-  checkIn("park", i); toast("Checked in by QR: " + SITES[i].name); go("list");
+  checkIn("park", i); setZone(); toast("Checked in by QR: " + SITES[i].name + (zone ? " · " + zone : "")); go("list");
 }
 function hashIn() { if (!/#in=/.test(location.hash)) return; const i = siteFromQr(location.hash); history.replaceState(null, "", appUrl()); qrCheckIn(i); }
 window.addEventListener("hashchange", hashIn);
@@ -975,7 +993,7 @@ async function scanStart() {
   const tick = async () => { if (!scanOn) return; let txt = "";
     try { if (bd) { const r = await bd.detect(v); if (r[0]) txt = r[0].rawValue; }
       else if (window.jsQR && v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; g.drawImage(v, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), r = jsQR(d.data, c.width, c.height); if (r) txt = r.data; } } catch (e) {}
-    if (txt) { scanStop(); close(); qrCheckIn(siteFromQr(txt)); return; } setTimeout(tick, 250); };
+    if (txt) { scanStop(); close(); qrText(txt); return; } setTimeout(tick, 250); };
   tick();
 }
 function scanStop() { scanOn = false; if (scanStream) scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
@@ -1235,6 +1253,17 @@ const to24 = c => { const m = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(c || ""); if (!m) 
 function sortKey(e) { const r = e.r; return epochOf(isoFromUs(r[0]), to24(e.k === "checkins" ? r[3] || r[1] : r[1])); }
 function fileRow(k, name) { return `<div class="item"><div class="t"><div class="n">${name}</div><div class="s">${D.rows[k].length} row${D.rows[k].length === 1 ? "" : "s"}</div></div><button class="btn ghost" style="min-height:44px" data-dl="${k}|${name}">Save</button><button class="btn ghost" style="min-height:44px" data-sh="${k}|${name}">Share</button></div>`; }
 function backupCard() { return `<h3>Backup</h3><div class="card"><p class="small muted" style="margin-top:0">Everything lives on this phone only. Save a backup now and then, or after a busy day (it includes the photos). Restore it on a new phone.</p><div class="grid"><button class="btn" data-a="backup">${ic("file")}Save backup</button><label class="btn" style="cursor:pointer">${ic("file")}Restore<input type="file" id="restore" accept=".json,application/json" hidden></label></div></div>`; }
+// Zones and sign visitor counts from Park Universe (Work > Park visits), as of the last sync
+function inPoly(x, y, P) { let a = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) a = !a; } return a; }
+function zoneList(i) {
+  const s = SITES[i], ks = [s.name, s.alias, puName(s.name)].filter(Boolean).map(n => siteKey(n, true)), pv = D.park.pv, v = pv ? ks.map(k => pv.c[k]).find(Boolean) : null;
+  const zs = (D.park.zones || []).filter(z => ks.includes(siteKey(z[0], true))), seen = {}, rows = [];
+  zs.forEach(z => { seen[z[1].toLowerCase()] = 1; const n = v ? v.z[z[1]] || 0 : 0, here = pos && inPoly(pos.lon, pos.lat, z[2]);
+    rows.push(`<div class="item"><div class="t"><div class="n">${esc(z[1])}</div><div class="s">${pv ? n + " visitor" + (n === 1 ? "" : "s") + " in 30 days" : "Sync to see visitors"}</div></div>${here ? `<span class="pill ok">You're here</span>` : ""}</div>`); });
+  if (v) Object.keys(v.z).filter(z => !seen[z.toLowerCase()]).forEach(z => rows.push(`<div class="item"><div class="t"><div class="n">${esc(z)}</div><div class="s">${v.z[z]} visitor${v.z[z] === 1 ? "" : "s"} in 30 days · sign only, not drawn yet</div></div></div>`));
+  const head = v ? `<div class="note">Park sign visitors: <b>${v.n}</b> in the last 30 days, ${v.w} this week.</div>` : pv ? `<div class="note">No sign visitors counted here in the last 30 days.</div>` : "";
+  return head + (rows.length ? `<h3>Zones (${rows.length})</h3><div class="list">${rows.join("")}</div>` : "");
+}
 // Assets from ParkUniverse at this park (by name, old name, or within 150 m of its spot)
 function assetList(i) {
   const s = SITES[i], sp = spotOf("park", i), A0 = D.park.assets || [];
@@ -1269,7 +1298,7 @@ const SH = {
       ${here ? `<button class="btn full" data-a="close">You're checked in here</button>` : D.park.cur ? `<button class="btn full" disabled>Check out of ${esc(SITES[D.park.cur.i].name)} first</button>` : `<button class="btn pri full" data-a="in" data-i="${i}">${ic("pin")}Check in here</button>`}
       ${sp ? `<a class="btn ghost full" style="margin-top:8px;text-decoration:none" href="https://maps.google.com/?q=${sp.lat},${sp.lon}" target="_blank" rel="noopener">Directions</a>` : ""}
       ${openIssues(s.name).length ? `<h3>Open issues here</h3>${openIssues(s.name).map(issueCard).join("")}` : ""}
-      ${assetList(i)}`};
+      ${zoneList(i)}${assetList(i)}`};
   },
   fix(id) { const x = D.park.open.find(o => o.id === id); return {title: "Mark fixed", photos: [], fixId: id, html() { return `<div class="muted">${esc(x.issue)} · ${esc(x.site)}</div>
     <div class="bapair">${x.before ? `<figure class="ba"><img src="${x.before}" alt="Before photo"><figcaption>Before</figcaption></figure>` : `<figure class="ba"><div class="nopic">No photo</div><figcaption>Before</figcaption></figure>`}
