@@ -54,3 +54,4 @@ v2.8.1: no sideways movement (the Today's route switch was wider than the screen
 v2.8.2: the sync sign-in sheet no longer has the explanation paragraph.
 v2.8.3: explanation text is gone from every page. Labels, live numbers, "turn on location" hints, and pool safety, dosing and data-loss warnings stay.
 v2.9: also runs inside Park Universe, as its Park Check page (Work > Park Check). There it uses Park Universe's sign-in, so there is no second password, syncs by itself, has a "‹ Map" button, and can be set as the page Park Universe opens on (More > Settings > Start on this page). Scan QR falls back to taking a photo of the code when the page can't use the live camera. The normal link works as before.
+v2.9.1: Auto check-in is Off or Auto. Off (the default, and what Ask becomes) never asks "You're at…" or "Did you leave?"; check in by tapping the park. Inside Park Universe the title is Check In.
