@@ -170,8 +170,6 @@ main{padding-left:8px;padding-right:8px}header{padding-left:10px;padding-right:1
 .chips.six{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 0 6px}
 .chips.six button{padding:7px 4px;min-height:44px}
 .seg.wide button{padding:8px 4px}
-details.fold{border-top:1px solid var(--line);margin-top:10px}
-details.fold summary{min-height:48px;display:flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer}
 </style>
 </head>
 <body>
@@ -862,7 +860,7 @@ function busyCard(i) {
   const b = busyInfo(i); if (!b) return "";
   if (!b.peak) return `<div class="note">${b.n ? b.n + " park-sign visitor" + (b.n === 1 ? "" : "s") + " in 30 days: not enough yet to show busy times." : "No park-sign visitors yet, so no busy times."}</div>`;
   return `<div class="card"><b>When it's busy</b><div class="facts"><div><b>${esc(b.peak)}</b><span>busiest 2 hours</span></div><div><b>${esc(b.day)}</b><span>busiest day</span></div><div><b>${b.now === "busy" ? "Busy" : b.now === "quiet" ? "Quiet" : "Average"}</b><span>usually, right now</span></div></div>
-    <div class="small muted">From ${b.n} park-sign scans in the last 30 days. Plan mowing, spraying and loud work for the quiet times.</div></div>`;
+    <div class="small muted">From ${b.n} park-sign scans in the last 30 days.</div></div>`;
 }
 
 // Open tasks from Park Universe (Work › Tasks). "Done" on the phone waits in D.park.tdq until sync closes the task there.
@@ -1288,7 +1286,7 @@ function wxBanner() {
   if (wx.gust >= lim) msgs.push(`Wind gusts up to ${wx.gust} mph.`);
   wx.alerts.forEach(a => msgs.push(`${a.event}${a.ends ? " until " + new Date(a.ends).toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}) : ""}.`));
   if (!msgs.length) return "";
-  return `<div class="card banner wx"><b>${wx.storm || wx.soon ? "Lightning warning" : "Weather warning"}</b><div class="small">${msgs.map(esc).join(" ")}</div>${D.mode === "pools" && !D.pool.hold && (wx.storm || wx.soon) ? `<button class="btn red full" style="margin-top:8px" data-a="holdStart">${ic("storm")}Start weather hold</button>` : ""}<div class="small muted" style="margin-top:4px">From Open-Meteo and the National Weather Service. Always trust what you see and hear: thunder means clear the pool.</div></div>`;
+  return `<div class="card banner wx"><b>${wx.storm || wx.soon ? "Lightning warning" : "Weather warning"}</b><div class="small">${msgs.map(esc).join(" ")}</div>${D.mode === "pools" && !D.pool.hold && (wx.storm || wx.soon) ? `<button class="btn red full" style="margin-top:8px" data-a="holdStart">${ic("storm")}Start weather hold</button>` : ""}<div class="small muted" style="margin-top:4px">Thunder means clear the pool.</div></div>`;
 }
 
 // ---------- 6. Supply list ----------
@@ -1374,7 +1372,7 @@ function sopHtml(s) {
   if (!s) return "";
   return `<div class="card" style="text-align:left"><b>How to: ${esc(s.t)}</b>${s.safety ? `<div class="small" style="margin:6px 0"><b>Safety first:</b> ${esc(s.safety)}</div>` : ""}
     <ol style="margin:6px 0 0;padding-left:22px">${s.steps.map(x => `<li style="margin:4px 0">${esc(x)}</li>`).join("")}</ol>
-    ${(s.tools || []).length ? `<div class="small muted" style="margin-top:6px">Tools and parts: ${s.tools.map(esc).join(", ")}</div>` : ""}<div class="small muted" style="margin-top:6px">From the crew's SOP library in the vault.</div></div>`;
+    ${(s.tools || []).length ? `<div class="small muted" style="margin-top:6px">Tools and parts: ${s.tools.map(esc).join(", ")}</div>` : ""}</div>`;
 }
 // Repeat problems from the vault: the ones at this place, and the community-wide one for this kind of issue
 const REP_FOR = {"Light out": "Lights out", "Graffiti": "Graffiti", "Playground": "Swings and play gear", "Leak": "Irrigation leaks and valves", "Sign damaged": "Signs", "Pool problem": "Heaters and pumps", "Broken bench": "Benches and tables", "Trash full": "Trash and dumping"};
@@ -1386,7 +1384,7 @@ function repeatHtml(r, short) {
   return `<div class="card banner" style="text-align:left"><b>${r.place ? "Keeps happening here" : "Keeps happening around the community"}: ${esc(r.prob)}</b>
     <div class="small muted">${r.times} separate times, up to ${r.best} in 90 days. Last one ${esc(nice(r.last))}.${r.open ? " " + r.open + " still open." : ""}</div>
     ${short ? "" : `${(r.rc || []).map(x => `<div class="small" style="margin:4px 0">${x[0] ? "☑" : "☐"} ${esc(x[1])}</div>`).join("")}${(r.notes || []).map(n => `<div class="small">${esc(n.replace(/^[-*] /, ""))}</div>`).join("")}
-    <div class="small muted" style="margin-top:4px">${done === (r.rc || []).length && done ? "Root cause and lasting fix are ticked in the vault." : "Look for the root cause while you're here. Tick the boxes in the vault's Repeats note."}</div>`}
+    <div class="small muted" style="margin-top:4px">${done === (r.rc || []).length && done ? "Root cause and lasting fix are ticked in the vault." : "Look for the root cause while you're here."}</div>`}
     <div class="grid">${r.sop && sopByName(r.sop) ? `<button class="btn" data-a="sopOpen" data-t="${esc(r.sop)}">${ic("file")}How to fix</button>` : ""}${short ? `<button class="btn" data-a="repOpen" data-t="${esc(r.t)}">Root cause checklist</button>` : ""}</div></div>`;
 }
 // Equipment due for service (vault Service log, plus "Serviced" taps on this phone that haven't come back from the vault yet)
@@ -1406,7 +1404,7 @@ function seasonsNow() { const today = dayNum(stamp().iso), hid = D.seasonHide ||
 function seasonBanner(pools) { const L = seasonsNow().filter(s => pools ? /pool/i.test(s.t) : true); if (!L.length) return "";
   return L.map(s => { const tk = (D.seasonTicks || {})[s.t + "|" + s.start] || [], n = (s.play || []).length;
     return `<div class="card banner"><b>${esc(s.t)} ${s.left > 0 ? "starts " + nice(s.start) + " (in " + s.left + " day" + (s.left === 1 ? "" : "s") + ")" : s.left === 0 ? "starts today" : "started " + nice(s.start)}</b>
-    <div class="small muted">${esc(s.desc)}${n ? " Playbook: " + tk.length + " of " + n + " done." : " No playbook steps yet: add them in the vault's Seasons note."}</div>
+    <div class="small muted">${esc(s.desc)}${n ? " Playbook: " + tk.length + " of " + n + " done." : " No playbook steps yet."}</div>
     <div class="grid"><button class="btn pri" data-a="seasonOpen" data-t="${esc(s.t)}">${ic("cal")}Open the playbook</button><button class="btn ghost" data-a="seasonHide" data-t="${esc(s.t)}">Hide until next year</button></div></div>`; }).join(""); }
 function vaultBanners(pools) { return seasonBanner(pools) + (pools ? "" : eqBanner()); }
 // Reports in Park Universe with no park: pick the park on the phone; sync saves it on the report
@@ -1418,7 +1416,7 @@ function napCard(i) { const L = napLeft(); if (!L.length) return "";
     return `<div class="card banner"><b>${here.length === 1 ? "Is this report from here?" : here.length + " reports might be from here"}</b><div class="small muted">${here.slice(0, 2).map(r => esc(r.t) + " (" + esc(nice(r.d)) + ")").join(" · ")}</div>
       <div class="grid"><button class="btn pri" data-a="napHere" data-i="${i}">${ic("check")}Yes, put ${here.length === 1 ? "it" : "them"} here</button><button class="btn ghost" data-go="nap">Look first</button></div></div>`; }
   const g = L.filter(r => r.g >= 0).length;
-  return `<div class="card banner"><b>${L.length} report${L.length === 1 ? " needs" : "s need"} a park</b><div class="small muted">${g ? g + " with a good guess. " : ""}Pick the park so they show up on the right place in Park Universe and the vault.</div><div class="grid"><button class="btn" data-go="nap" style="grid-column:1/-1">${ic("pin")}Pick the parks</button></div></div>`; }
+  return `<div class="card banner"><b>${L.length} report${L.length === 1 ? " needs" : "s need"} a park</b><div class="small muted">${g ? g + " with a good guess" : ""}</div><div class="grid"><button class="btn" data-go="nap" style="grid-column:1/-1">${ic("pin")}Pick the parks</button></div></div>`; }
 // Today's route from the vault board, stops in the vault's order; check-ins tick them off
 function vRouteStops() { const R = VP().route; if (!R) return []; const lv = lastVisits();
   return R.stops.map(s => { const i = siteFor(s.p); return {p: s.p, why: s.why, i, done: i >= 0 && daysSince(lv, SITES[i].name) === 0}; }); }
@@ -1503,7 +1501,7 @@ function syncRow() { const n = pendingN(), h = heldN();
 function issueRow(x) { const d = stamp(x.fixedAt || x.t);
   return `<button class="mrow" data-a="issOpen" data-id="${esc(x.id)}">${x.before ? `<img class="mini" src="${x.before}" alt="">` : `<span class="mini">${ic("warn")}</span>`}<span><span class="n">${esc(x.issue)} · ${esc(x.site)}</span><span class="s">${x.fixedAt ? "Fixed " : "Found "}${esc(d.us)}${x.note ? " · " + esc(x.note.length > 60 ? x.note.slice(0, 60) + "…" : x.note) : ""}</span></span>${!x.fixedAt && x.repeat >= 3 ? `<span class="pill org">×${x.repeat}</span>` : `<span class="go" aria-hidden="true">›</span>`}</button>`; }
 function recIssues() { const oi = openIssues(), fx = D.park.open.filter(x => x.fixedAt).sort((a, b) => b.fixedAt - a.fixedAt).slice(0, 10);
-  return `${napCard()}${oi.length ? `<div class="list">${oi.map(issueRow).join("")}</div><div class="note">Tap one for photos, how to fix it, and Mark fixed.</div>` : `<div class="note">No open issues.</div>`}${fx.length ? `<h3>Recently fixed</h3><div class="list">${fx.map(issueRow).join("")}</div>` : ""}`; }
+  return `${napCard()}${oi.length ? `<div class="list">${oi.map(issueRow).join("")}</div>` : `<div class="note">No open issues.</div>`}${fx.length ? `<h3>Recently fixed</h3><div class="list">${fx.map(issueRow).join("")}</div>` : ""}`; }
 const entWhat = e => { const r = e.r; return e.k === "checkins" ? `Visit ${r[1]}–${r[3]} · ${r[4]} min` : e.k === "issues" ? `Issue: ${r[3]}` : `Safety check: ${r[3]} at ${r[1]}`; };
 let histRows = [];   // rows as last drawn, so a tap finds its entry
 function recHistory() {
@@ -1540,8 +1538,7 @@ const V = {
   },
   storm() {
     const st = D.park.storm;
-    if (!st) return `<h2>Storm mode</h2><div class="card"><p>Start a storm to track a snow run: every park checked in since the start counts as done, the rest are listed nearest first.</p>
-      <button class="btn pri full" data-a="stormStart">${ic("storm")}Start a storm</button></div><div class="list">${syncRow()}</div>`;
+    if (!st) return `<h2>Storm mode</h2><div class="card"><button class="btn pri full" data-a="stormStart">${ic("storm")}Start a storm</button></div><div class="list">${syncRow()}</div>`;
     const done = new Set(); for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (!iso) continue; if (epochOf(iso, to24(r[1])) >= st.start - 6e4) done.add(r[2]); }
     let left = SITES.map((s, i) => i).filter(i => SITES[i].type !== "Pool" && !done.has(SITES[i].name) && !(SITES[i].alias && done.has(SITES[i].alias)));
     const total = SITES.filter(s => s.type !== "Pool").length;
@@ -1556,7 +1553,7 @@ const V = {
     const st = routeStops(), tot = st.reduce((a, x) => a + Math.max(0, x.leg), 0), link = routeLink(st);
     return `<button class="btn ghost" data-go="list" style="min-height:44px">‹ Parks</button><h2>Today's route</h2>
     ${routeSeg(D.routeAll ? "all" : "od")}
-    <div class="note">${st.length ? `${st.length} stop${st.length === 1 ? "" : "s"}${pos ? ", about " + fmtDist(tot) + " of driving between them. Nearest first, then the nearest from there." : ". Turn on location to order them by distance; for now they're in route-number order."}` : "Nothing to visit."}</div>
+    <div class="note">${st.length ? `${st.length} stop${st.length === 1 ? "" : "s"}${pos ? ", about " + fmtDist(tot) + " of driving" : ". Turn on location to order them by distance."}` : "Nothing to visit."}</div>
     ${link ? `<a class="btn pri full" style="text-decoration:none" href="${link}" target="_blank" rel="noopener">${ic("pin")}Start in Google Maps${st.length > 10 ? " (first 10 stops)" : ""}</a>` : ""}
     <div class="list">${st.map((x, n) => `<button class="item" data-site="${x.i}"><div class="t"><div class="n">${n + 1}. ${esc(SITES[x.i].name)}</div><div class="s">${esc(SITES[x.i].type)}${SITES[x.i].route ? " · route " + SITES[x.i].route : ""}</div></div>${x.leg >= 0 ? `<div class="dist">+${fmtDist(x.leg)}</div>` : ""}</button>`).join("") || `<div class="empty">Every park has been visited.</div>`}</div>`;
   },
@@ -1566,7 +1563,7 @@ const V = {
     return `<button class="btn ghost" data-go="list" style="min-height:44px">‹ Parks</button><h2>Today's plan · ${st.length - left.length} of ${st.length} done</h2>
     ${routeSeg("plan")}
     <div class="chips" style="justify-content:center">${[5, 8, 12].map(k => `<button data-a="planN" data-n="${k}" class="${k === n ? "on" : ""}">${k} stops</button>`).join("")}</div>
-    <div class="note">Same score as Park Universe's Today's plan: open tasks and reports, items needing work, days since the crew was there, and park-sign visits compared with crew time. Check-ins tick stops off. ${P ? "Data from the sync " + ago(P.at) + "." : ""}${pos ? "" : " Turn on location to start the route from where you are."}</div>
+    <div class="note">${P ? "Updated " + ago(P.at) + "." : ""}${pos ? "" : " Turn on location to start from where you are."}</div>
     ${link ? `<a class="btn pri full" style="text-decoration:none" href="${link}" target="_blank" rel="noopener">${ic("pin")}Directions in Google Maps${left.length > 10 ? " (first 10 stops)" : ""}</a>${pos && tot ? `<div class="note">About ${fmtDist(tot * 1.3)} of driving for the stops left.</div>` : ""}` : ""}
     <div class="list">${st.map((x, k) => `<button class="item" data-site="${x.i}"><div class="t"><div class="n">${x.today ? "✓ " : k + 1 + ". "}${esc(SITES[x.i].name)}${x === next ? " · next" : ""}</div><div class="s">${esc(x.why.join(" · "))}</div></div><span class="pill ${x.score >= 12 ? "bad" : "warn"}">${x.score}</span>${x.leg >= 0 && !x.today ? `<div class="dist">+${fmtDist(x.leg)}</div>` : ""}</button>`).join("") || `<div class="empty">Nothing needs attention right now. Nice work.</div>`}</div>
     <h3>Top 12 parks and pools by need</h3><div class="list">${all.map(x => `<button class="item" data-site="${x.i}"><div class="t"><div class="n">${esc(SITES[x.i].name)}</div><div class="s">${esc(x.why.join(" · "))}</div></div><span class="pill ${x.score >= 12 ? "bad" : x.score >= PLAN_NEED ? "warn" : ""}">${x.score}</span></button>`).join("")}</div>`;
@@ -1590,31 +1587,30 @@ const V = {
     ${menuRow("shield", "Settings", "Name, check-in, alerts, photos", `data-go="settings"`)}</div>`;
   },
   sync() { return `${backTo("more", "More")}<h2>Sync</h2>${puCard()}
-    <div class="card"><div class="pf"><div><b>Clear after sync</b><div class="small muted">Remove records from this phone once ParkUniverse has them. Anything not sent stays.</div></div>${onOff("clrOn", "clrOff", !D.keepAfterSync)}</div></div>`; },
+    <div class="card"><div class="pf"><div><b>Clear after sync</b><div class="small muted">Deletes sent records from this phone.</div></div>${onOff("clrOn", "clrOff", !D.keepAfterSync)}</div></div>`; },
   reports() {
     const ms = lastMonths(12), sel = ms.includes(D.mSel) ? D.mSel : ms[11], st = monthStats(sel);
     return `${backTo("more", "More")}<h2>Monthly summary</h2><div class="card"><label class="f">Month<select id="mSel">${ms.slice().reverse().map(m => `<option value="${m}" ${m === sel ? "selected" : ""}>${monthName(m)}</option>`).join("")}</select></label>
       <div class="facts"><div><b>${st.visits}</b><span>check-ins</span></div><div><b>${st.parks}</b><span>parks visited</span></div><div><b>${st.checks}</b><span>safety checks${st.fails ? " (" + st.fails + " failed)" : ""}</span></div><div><b>${st.found}</b><span>issues found</span></div><div><b>${st.fixed}</b><span>issues fixed</span></div><div><b>${openIssues().length}</b><span>open now</span></div></div>
-      ${monthChart(sel)}<div class="note">Kept on this phone for 13 months, even after sync clears the files.</div></div>
+      ${monthChart(sel)}</div>
       <h2>Report for your supervisor</h2><div class="card"><label class="f">Covering<select id="rPer">${[["today", "Today"], ["week", "Last 7 days"], ["month", "This month"], ["last", "Last month"]].map(x => `<option value="${x[0]}" ${(D.rPer || "today") === x[0] ? "selected" : ""}>${x[1]}</option>`).join("")}</select></label>
       <button class="btn pri full" style="margin-top:10px" data-a="pdfShare">${ic("send")}Email PDF report</button><button class="btn ghost full" style="margin-top:8px" data-a="pdfSave">Save PDF to phone</button>
-      <div class="note">Opens your phone's share menu: pick Gmail or Outlook and your supervisor. The PDF has the summary, issues with before and after photos, failed safety checks, check-ins and pool readings.</div></div>`;
+      </div>`;
   },
   files() {
     setTimeout(async () => { const st = await photoStats(), el = $("phStat"); if (el) el.textContent = st.n ? `${st.n} photo${st.n === 1 ? "" : "s"}, ${kb(st.bytes)}` : "No photos yet"; }, 0);
     return `${backTo("more", "More")}${backupCard()}<h3>Files</h3><div class="list">${PARK_FILES.map(f => fileRow(f[0], f[1])).join("")}
     <div class="item"><div class="t"><div class="n">Issue photos.zip</div><div class="s" id="phStat">…</div></div><button class="btn ghost" style="min-height:44px" data-a="zipSave">Save</button><button class="btn ghost" style="min-height:44px" data-a="zipShare">Share</button></div></div>
-    <div class="note">CSV columns match the T-Deck's /parks files and the tracker sheet. In Issues.csv the Photo column names each picture in the zip.</div>`;
+    `;
   },
   settings() {
     return `${backTo("more", "More")}<h2>Settings</h2><div class="card"><label class="f" style="margin-top:0">Your name (for ParkUniverse)<input id="sName" value="${esc(D.name)}" autocomplete="name"></label></div>
     <h3>Check-in</h3><div class="card">
-    <div class="pf"><div><b>Auto check-in</b><div class="small muted">Check in and out by GPS without asking.</div></div><div class="seg"><button data-a="autoOff" class="${D.auto ? "" : "on"}">Ask</button><button data-a="autoOn" class="${D.auto ? "on" : ""}">Auto</button></div></div>
-    <div class="pf"><div><b>Keep screen on</b><div class="small muted">While checked in, so GPS keeps working. Uses more battery.</div></div>${onOff("koOn", "koOff", D.keepOn)}</div>
-    <details class="fold"><summary>What happens when the screen turns off?</summary><div class="small muted">Your phone pauses GPS for web apps while the screen is off or the app is in the background, so it can't notice you arriving or leaving then. As soon as you turn the screen back on, the app gets a fresh fix and asks right away, with no 20-second wait. If the screen was off when you arrived, the prompt offers the time the screen went off as your arrival time. To track without opening the phone, turn on "Keep screen on" above. Auto check-in waits for 45 seconds near a park.</div></details></div>
+    <div class="pf"><div><b>Auto check-in</b></div><div class="seg"><button data-a="autoOff" class="${D.auto ? "" : "on"}">Ask</button><button data-a="autoOn" class="${D.auto ? "on" : ""}">Auto</button></div></div>
+    <div class="pf"><div><b>Keep screen on</b><div class="small muted">While checked in. Uses more battery.</div></div>${onOff("koOn", "koOff", D.keepOn)}</div></div>
     <h3>Overdue alerts</h3><div class="card"><div class="two">${fld("odPark", "Parks (days)", String(odPark()), "numeric")}${fld("odPool", "Open pools (days)", String(D.odPool), "numeric")}</div>
-    <div class="pf"><div><b>Daily alert</b><div class="small muted">A phone notification once a day, when you open the app.</div></div>${onOff("ntOn", "ntOff", D.notify)}</div></div>
-    <h3>Photos</h3><div class="card"><div class="pf"><div><b>Photo stamp</b><div class="small muted">Print the date, time, park, issue and GPS on new issue photos.</div></div>${onOff("stOn", "stOff", !D.stampOff)}</div></div>
+    <div class="pf"><div><b>Daily alert</b></div>${onOff("ntOn", "ntOff", D.notify)}</div></div>
+    <h3>Photos</h3><div class="card"><div class="pf"><div><b>Photo stamp</b></div>${onOff("stOn", "stOff", !D.stampOff)}</div></div>
     <div class="list">${syncRow()}</div>`;
   },
   board() {
@@ -1625,7 +1621,7 @@ const V = {
       return `<button class="pool s${s}" data-pool="${i}"><div class="n">${esc(p.name)}</div><div class="row" style="flex-wrap:wrap;gap:6px"><span class="pill ${s === 1 ? "ok" : s === 4 ? "bad" : s === 3 ? "warn" : s === 2 ? "org" : ""}">${STAT[s]}</span>${due ? `<span class="pill bad">Test due</span>` : ""}${s === 1 && bad(L) ? `<span class="pill bad">Out of range</span>` : ""}${drifts(i).map(x => `<span class="pill warn">${x.what} ${x.dir === "up" ? "rising" : "falling"}</span>`).join("")}</div>
       ${L ? `<div class="chem"><span class="c${rFC(L.fc)}">FC <b>${fv(L.fc) || "–"}</b></span><span class="c${rPH(L.ph)}">pH <b>${fv(L.ph) || "–"}</b></span></div><div class="small muted">${ago(L.t)}</div>` : `<div class="small muted">No reading yet</div>`}
       ${D.pool.inc[i] ? `<div class="small c2">${INC[D.pool.inc[i].type].n}: ${il > 0 ? mmss(il) + " left" : "done"}</div>` : ""}</button>`; }).join("")}</div>
-      <div class="note">Tap a pool to log a reading, checks, status and more.</div>`;
+      `;
   },
   pool() {
     const i = curPool, p = POOLS[i], L = latest(i), s = pstat(i), here = D.pool.cur && D.pool.cur.i === i, x = D.pool.inc[i];
@@ -1656,10 +1652,10 @@ const V = {
       rows("readings").filter(r => r[2] === p.name).forEach(r => txt += `  ${r[1]} FC ${r[3]} CC ${r[4]} pH ${r[5]} ${r[6] ? r[6] + "F" : ""}${r[9] ? " [" + r[9] + "]" : ""}${r[7] ? " " + r[7] : ""}\n`);
       rows("pchecks").filter(r => r[2] === p.name).slice(-1).forEach(r => txt += `  Opening checks ${r[3]}/${r[4]}${r[5] ? " missed: " + r[5] : ""}\n`); });
     const lg = rows("log"); if (lg.length) { txt += "\nLog\n"; lg.forEach(r => txt += `  ${r[1]} ${r[2] ? r[2] + ": " : ""}${r[3]}: ${r[4]}\n`); }
-    return `<h2>Today's report</h2><button class="btn pri full" data-a="shareRep">${ic("send")}Share report</button><button class="btn ghost full" style="margin-top:8px" data-a="copyRep">Copy report</button><div class="note">Share opens your phone's share menu: pick Messages, Gmail, WhatsApp or any app, then pick who gets it. It arrives as plain text they can read right in the message.</div><pre class="rep" id="rep">${esc(txt)}</pre>`;
+    return `<h2>Today's report</h2><button class="btn pri full" data-a="shareRep">${ic("send")}Share report</button><button class="btn ghost full" style="margin-top:8px" data-a="copyRep">Copy report</button><pre class="rep" id="rep">${esc(txt)}</pre>`;
   },
   pmore() {
-    return `${supBanner()}${toolsCard()}<h2>Files</h2><div class="list">${POOL_FILES.map(f => fileRow(f[0], f[1])).join("")}</div><div class="note">Same columns as the T-Deck's /pools files (PoolCommand's columns for readings).</div>
+    return `${supBanner()}${toolsCard()}<h2>Files</h2><div class="list">${POOL_FILES.map(f => fileRow(f[0], f[1])).join("")}</div>
     <h3>Settings</h3><div class="card">
     <label class="f">Initials<input id="st_initials" value="${esc(S().initials)}" maxlength="6"></label>
     <div class="two"><label class="f">Free Cl low<input id="st_fcLo" inputmode="decimal" value="${fv(S().fcLo)}"></label><label class="f">Free Cl high<input id="st_fcHi" inputmode="decimal" value="${fv(S().fcHi)}"></label>
@@ -1667,14 +1663,14 @@ const V = {
     <label class="f">Combined Cl max<input id="st_ccMax" inputmode="decimal" value="${fv(S().ccMax)}"></label><label class="f">Test every (hours)<input id="st_testHrs" inputmode="decimal" value="${fv(S().testHrs)}"></label>
     <label class="f">Weather hold (min)<input id="st_holdMin" inputmode="numeric" value="${S().holdMin}"></label><label class="f">Chlorine type<select id="st_clType"><option value="liquid">Liquid</option><option value="calhypo" ${S().clType === "calhypo" ? "selected" : ""}>Cal-hypo</option></select></label>
     <label class="f">Chlorine %<input id="st_clPct" inputmode="decimal" value="${fv(S().clPct)}"></label><label class="f">Acid %<input id="st_acidPct" inputmode="decimal" value="${fv(S().acidPct)}"></label></div>
-    <div class="pf"><div><b>GPS check-in</b><div class="small muted">Ask "Check in?" when you reach a pool.</div></div><div class="seg"><button data-a="paOn" class="${D.pool.autoAsk ? "on" : ""}">On</button><button data-a="paOff" class="${D.pool.autoAsk ? "" : "on"}">Off</button></div></div>
+    <div class="pf"><div><b>GPS check-in</b></div><div class="seg"><button data-a="paOn" class="${D.pool.autoAsk ? "on" : ""}">On</button><button data-a="paOff" class="${D.pool.autoAsk ? "" : "on"}">Off</button></div></div>
     ${fld("windMax", "Warn at wind gusts of (mph)", String(D.windMax || 30), "numeric")}<button class="btn pri full" data-a="saveSet" style="margin-top:12px">Save settings</button></div>${backupCard()}`;
   }
 };
 const to24 = c => { const m = /^(\d+):(\d+)\s*(AM|PM)$/i.exec(c || ""); if (!m) return c || "00:00"; let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return String(h).padStart(2, "0") + ":" + m[2]; };
 function sortKey(e) { const r = e.r; return epochOf(isoFromUs(r[0]), to24(e.k === "checkins" ? r[3] || r[1] : r[1])); }
 function fileRow(k, name) { return `<div class="item"><div class="t"><div class="n">${name}</div><div class="s">${D.rows[k].length} row${D.rows[k].length === 1 ? "" : "s"}</div></div><button class="btn ghost" style="min-height:44px" data-dl="${k}|${name}">Save</button><button class="btn ghost" style="min-height:44px" data-sh="${k}|${name}">Share</button></div>`; }
-function backupCard() { return `<h3>Backup</h3><div class="card"><p class="small muted" style="margin-top:0">Everything lives on this phone only. Save a backup now and then, or after a busy day (it includes the photos). Restore it on a new phone.</p><div class="grid"><button class="btn" data-a="backup">${ic("file")}Save backup</button><label class="btn" style="cursor:pointer">${ic("file")}Restore<input type="file" id="restore" accept=".json,application/json" hidden></label></div></div>`; }
+function backupCard() { return `<h3>Backup</h3><div class="card"><p class="small muted" style="margin-top:0">Everything lives on this phone only.</p><div class="grid"><button class="btn" data-a="backup">${ic("file")}Save backup</button><label class="btn" style="cursor:pointer">${ic("file")}Restore<input type="file" id="restore" accept=".json,application/json" hidden></label></div></div>`; }
 // Zones and sign visitor counts from Park Universe (Work > Park visits), as of the last sync
 function inPoly(x, y, P) { let a = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) a = !a; } return a; }
 function zoneList(i) {
@@ -1696,10 +1692,10 @@ function assetList(i) {
   return `<h3>Assets here (${here.length})</h3><div class="list">${here.map(a => { const r = rank(a), d = pos ? dist(pos.lat, pos.lon, a[6], a[7]) : -1;
     return `<div class="item"><div class="t"><div class="n">${esc(PUT.types[a[1]] || a[1])}${a[4] ? " · " + esc(a[4]) : ""}</div><div class="s">${esc((PUT.layers[a[2]] || [a[2]])[0])}${a[8] ? " · " + esc(a[8]) : ""}</div></div>${a[5] ? `<span class="pill ${r <= 0 ? "ok" : r === 1 ? "warn" : "bad"}">${esc(a[5])}</span>` : ""}<div class="dist">${fmtDist(d)}</div></div>`; }).join("")}</div>`;
 }
-function puCard() { const n = D.park.queue.length, u = D.park.pu, ni = (D.park.iq || []).length; return `<div class="card"><b>ParkUniverse</b><div class="small muted">${n} check-in${n === 1 ? "" : "s"}, ${ni} issue${ni === 1 ? "" : "s"} and ${(D.park.cq || []).length} safety check${(D.park.cq || []).length === 1 ? "" : "s"} waiting to send${(D.park.tdq || []).length ? ", plus " + D.park.tdq.length + " task" + (D.park.tdq.length === 1 ? "" : "s") + " done" : ""}${(D.park.tmq || []).length ? ", " + D.park.tmq.length + " testimonial" + (D.park.tmq.length === 1 ? "" : "s") : ""}. ${D.park.puLast ? "Last sync " + ago(D.park.puLast) + ": " + Object.keys(u.ren).length + " renamed, " + u.extra.length + " new parks and places, " + (D.park.assets || []).length + " assets." : "Not synced yet."}</div><button class="btn full" style="margin-top:10px" data-a="pu">${ic("send")}Sync with ParkUniverse</button>${D.puAuth ? `<div class="pf"><div><b>Auto sync</b><div class="small muted">Signed in as ${esc(D.puAuth.email)}. Sends new work by itself when there's signal.</div></div><div class="seg"><button data-a="asOn" class="${D.autoSync !== false ? "on" : ""}">On</button><button data-a="asOff" class="${D.autoSync === false ? "on" : ""}">Off</button></div></div><button class="btn ghost full" style="margin-top:6px" data-a="puOut">Sign out of ParkUniverse</button>` : `<div class="note">Sync once and stay signed in to have it send by itself.</div>`}${heldCard()}</div>`; }
+function puCard() { const n = D.park.queue.length, ni = (D.park.iq || []).length; return `<div class="card"><b>ParkUniverse</b><div class="small muted">${n} check-in${n === 1 ? "" : "s"}, ${ni} issue${ni === 1 ? "" : "s"} and ${(D.park.cq || []).length} safety check${(D.park.cq || []).length === 1 ? "" : "s"} waiting to send${(D.park.tdq || []).length ? ", plus " + D.park.tdq.length + " task" + (D.park.tdq.length === 1 ? "" : "s") + " done" : ""}${(D.park.tmq || []).length ? ", " + D.park.tmq.length + " testimonial" + (D.park.tmq.length === 1 ? "" : "s") : ""}. ${D.park.puLast ? "Last sync " + ago(D.park.puLast) + "." : "Not synced yet."}</div><button class="btn full" style="margin-top:10px" data-a="pu">${ic("send")}Sync with ParkUniverse</button>${D.puAuth ? `<div class="pf"><div><b>Auto sync</b><div class="small muted">Signed in as ${esc(D.puAuth.email)}</div></div><div class="seg"><button data-a="asOn" class="${D.autoSync !== false ? "on" : ""}">On</button><button data-a="asOff" class="${D.autoSync === false ? "on" : ""}">Off</button></div></div><button class="btn ghost full" style="margin-top:6px" data-a="puOut">Sign out of ParkUniverse</button>` : ``}${heldCard()}</div>`; }
 // Records Park Universe turned down (see puPost): kept on the phone, retried after 6 hours, or now with Try again
 function heldCard() { const L = Object.values(D.park.held || {}); if (!L.length) return "";
-  return `<h3>Set aside (${L.length})</h3><div class="note">ParkUniverse turned ${L.length === 1 ? "this record" : "these records"} down, so ${L.length === 1 ? "it was" : "they were"} set aside and everything else still went. Nothing is lost: each one is tried again after 6 hours.</div><div class="list">${L.sort((a, b) => b.at - a.at).slice(0, 20).map(h => `<div class="item"><div class="t"><div class="n">${esc(h.what || "Record")}${h.row.park ? " · " + esc(h.row.park) : ""}</div><div class="s">${esc(h.row.label || h.row.id)} · tried ${h.n}× · ${esc(h.why)}</div></div></div>`).join("")}</div><button class="btn ghost full" style="margin-top:6px" data-a="heldTry">Try again now</button>`; }
+  return `<h3>Set aside (${L.length})</h3><div class="note">ParkUniverse turned ${L.length === 1 ? "this" : "these"} down. Nothing is lost.</div><div class="list">${L.sort((a, b) => b.at - a.at).slice(0, 20).map(h => `<div class="item"><div class="t"><div class="n">${esc(h.what || "Record")}${h.row.park ? " · " + esc(h.row.park) : ""}</div><div class="s">${esc(h.row.label || h.row.id)} · tried ${h.n}× · ${esc(h.why)}</div></div></div>`).join("")}</div><button class="btn ghost full" style="margin-top:6px" data-a="heldTry">Try again now</button>`; }
 function holdCard() { const h = D.pool.hold, l = holdLeft(); return `<div class="card hold"><div class="small">Weather hold · ${h.n} strike${h.n === 1 ? "" : "s"} · started ${stamp(h.start).clock}</div><div class="clock" id="holdClock">${l > 0 ? mmss(l) : "Clear"}</div><div class="small muted">${l > 0 ? "Pools stay closed until the clock runs out." : "No strikes for " + S().holdMin + " minutes. You can reopen."}</div><div class="grid"><button class="btn" data-a="strike">${ic("storm")}Strike again</button><button class="btn pri" data-a="holdEnd">End hold, reopen</button></div></div>`; }
 function poolVisitCard() { const c = D.pool.cur; if (!c) return ""; return `<div class="card visit"><div class="small">Checked in since ${esc(c.arrived)}</div><div class="big">${esc(POOLS[c.i].name)}</div><div class="grid"><button class="btn" data-pool="${c.i}">Open pool</button><button class="btn pri" data-a="pOut">${ic("door")}Check out</button></div></div>`; }
 
@@ -1719,7 +1715,7 @@ const SH = {
     const s = SITES[i], lv = lastVisits(), dd = daysSince(lv, s.name), d = dTo("park", i), here = D.park.cur && D.park.cur.i === i;
     const sp = spotOf("park", i);
     return {title: s.name, html: () => `<div class="muted">${esc(s.type)}${s.play ? ", playground" : ""} · route ${s.route}</div>
-      <div class="card"><div>Last visit: <b>${dd < 0 ? "never" : dd === 0 ? "today" : dd + " days ago"}</b></div>${d >= 0 ? `<div>Distance: <b>${fmtDist(d)}</b></div>` : ""}<div class="small muted">${sp ? (sp.learned ? "Spot learned from a check-in." : "Spot from the parks map.") : "No position yet: it's learned at your first check-in."}</div></div>
+      <div class="card"><div>Last visit: <b>${dd < 0 ? "never" : dd === 0 ? "today" : dd + " days ago"}</b></div>${d >= 0 ? `<div>Distance: <b>${fmtDist(d)}</b></div>` : ""}</div>
       ${here ? `<button class="btn full" data-a="close">You're checked in here</button>` : D.park.cur ? `<button class="btn full" disabled>Check out of ${esc(SITES[D.park.cur.i].name)} first</button>` : `<button class="btn pri full" data-a="in" data-i="${i}">${ic("pin")}Check in here</button>`}
       ${sp ? `<a class="btn ghost full" style="margin-top:8px;text-decoration:none" href="https://maps.google.com/?q=${sp.lat},${sp.lon}" target="_blank" rel="noopener">Directions</a>` : ""}
       ${openIssues(s.name).length ? `<h3>Open issues here</h3>${openIssues(s.name).map(issueCard).join("")}` : ""}
@@ -1731,26 +1727,24 @@ const SH = {
     <figure class="ba">${this.photos[0] ? `<img src="${this.photos[0].url}" alt="After photo">` : `<div class="nopic">Take an after photo</div>`}<figcaption>After</figcaption></figure></div>
     <div class="grid" style="margin-top:8px"><label class="btn">${ic("camera")}Take after photo<input type="file" id="fxCam" accept="image/*" capture="environment" hidden></label><label class="btn">${ic("image")}From gallery<input type="file" id="fxLib" accept="image/*" hidden></label></div>
     <label class="f">What was done (optional)<textarea id="fxNote">${esc(this.note || "")}</textarea></label>${micBtn("fxNote")}
-    <button class="btn pri full" style="margin-top:12px" data-a="fixSave">${ic("check")}Save as fixed</button><div class="note">Sync sends it to the Field Report as Done, with the after photo.</div>`; }}; },
+    <button class="btn pri full" style="margin-top:12px" data-a="fixSave">${ic("check")}Save as fixed</button>`; }}; },
   trends() { const i = curPool; return {title: "Trends · " + POOLS[i].name, html: () => `${drifts(i).map(d => `<div class="card banner"><b>${d.what} drifting ${d.dir}</b><div class="small muted">About ${d.next} by this time tomorrow.</div></div>`).join("")}
-    <h3>Free chlorine (ppm)</h3>${lineChart(i, "fc")}<h3>pH</h3>${lineChart(i, "ph")}<div class="note">Last 14 days. The shaded band is your target range (More, Settings). Red dots are out of range.</div>`}; },
+    <h3>Free chlorine (ppm)</h3>${lineChart(i, "fc")}<h3>pH</h3>${lineChart(i, "ph")}<div class="note">Last 14 days</div>`}; },
   gps() { return {title: "GPS accuracy", gps: 1, html: () => { const fresh = pos && Date.now() - pos.t < 60000, a = avgFix(30, 25), here = D.park.cur, left = avgRun ? Math.ceil((avgRun.end - Date.now()) / 1000) : 0;
     return `${fresh ? `<div class="card"><div class="facts"><div><b>±${ft(pos.acc)}</b><span>right now</span></div><div><b>${gpsQuality(pos.acc)}</b><span>signal</span></div><div><b>${a ? a.n : 0}</b><span>good readings, last 30 s</span></div></div>
       ${a ? `<div class="small muted">Averaged position wanders about ${ft(Math.max(a.spread, 1))}. Best single reading ±${ft(a.best)}.</div>` : `<div class="small muted">No reading within 80 ft yet. Step away from buildings and trees.</div>`}</div>` : `<div class="card">${esc(gpsErr || "Waiting for GPS…")}${gpsErr ? "<div class='small muted'>Allow location for this page in your phone's settings, with Precise location on.</div>" : ""}</div>`}
-    ${here ? `<button class="btn pri full" data-a="avgGo" ${avgRun ? "disabled" : ""}>${ic("pin")}${avgRun ? `Averaging… ${left} s, stand still` : `Save a precise spot for ${esc(SITES[here.i].name)}`}</button><div class="note">Stand at the park's main spot (entrance or sign) for 30 seconds. The phone averages every good reading, which is steadier than one reading. It replaces this park's learned spot for check-in prompts.</div>` : `<div class="note">Check in at a park to save a precise averaged spot for it.</div>`}
-    <h3>About WAAS</h3><div class="card" style="text-align:left"><p style="margin-top:0">WAAS is free correction data that GPS satellites over North America broadcast. Most phones made in the last several years use it on their own whenever they can see a WAAS satellite, which sits low in the southern sky. A web app can't switch it on or off, so there's nothing to install.</p>
-    <p>To get the best accuracy on your phone:</p><ul style="margin:0;padding-left:20px"><li>Settings › Location: turn on Location, and Google Location Accuracy (Android) or Precise Location for this site (iPhone).</li><li>Keep a clear view of the sky, especially to the south.</li><li>Wait 20 to 30 seconds after opening the app for the reading to settle.</li><li>Use "Save a precise spot" above at each park once.</li></ul></div>`; }}; },
+    ${here ? `<button class="btn pri full" data-a="avgGo" ${avgRun ? "disabled" : ""}>${ic("pin")}${avgRun ? `Averaging… ${left} s, stand still` : `Save a precise spot for ${esc(SITES[here.i].name)}`}</button><div class="note">Stand still at the entrance or sign for 30 seconds.</div>` : ``}`; }}; },
   taskDone(id) { const t = openTasks().find(o => o.id === id); return {title: "Task done", taskId: id, focus: 0, html: () => `<div class="card"><b>${esc(t ? t.label : "Task")}</b><div class="small muted">${esc(t ? t.park : "")}${t && t.notes ? " · " + esc(t.notes) : ""}</div></div>
-    <label class="f">What was done (optional)<textarea id="tdNote"></textarea></label>${micBtn("tdNote")}<button class="btn pri full" style="margin-top:12px" data-a="taskSave">${ic("check")}Mark done</button><div class="note">Sync closes the task in Park Universe with your name and the time.</div>`}; },
+    <label class="f">What was done (optional)<textarea id="tdNote"></textarea></label>${micBtn("tdNote")}<button class="btn pri full" style="margin-top:12px" data-a="taskSave">${ic("check")}Mark done</button>`}; },
   tm(i) { return {title: "What a resident said", i, ok: false, f: {text: "", who: "", role: "Resident", area: i >= 0 && SITES[i].type === "Pool" ? "aquatics" : "maint"},
     keep() { const f = this.f; if ($("tmQ")) { f.text = val("tmQ"); f.who = val("tmWho"); f.role = val("tmRole"); f.area = val("tmArea"); } },
     html() { const f = this.f; return `<div class="muted">${this.i >= 0 ? esc(SITES[this.i].name) : "No park"}</div>
-    <label class="f">What they said<textarea id="tmQ" placeholder="“The new swings are great, my kids love coming here.”">${esc(f.text)}</textarea></label>${micBtn("tmQ")}
+    <label class="f">What they said<textarea id="tmQ">${esc(f.text)}</textarea></label>${micBtn("tmQ")}
     <div class="two"><label class="f">Name (optional)<input id="tmWho" value="${esc(f.who)}" autocomplete="off" placeholder="First name is fine"></label><label class="f">Who<select id="tmRole">${TM_ROLES.map(r => `<option ${r === f.role ? "selected" : ""}>${r}</option>`).join("")}</select></label></div>
     <label class="f">Impact area<select id="tmArea">${TM_AREAS.map(a => `<option value="${a[0]}" ${a[0] === f.area ? "selected" : ""}>${a[1]}</option>`).join("")}</select></label>
     <button class="btn full${this.ok ? " pri" : ""}" style="margin-top:10px" data-a="tmOk" aria-pressed="${this.ok}">${this.ok ? "☑ They said it's OK to share" : "☐ They said it's OK to share"}</button>
     <div class="small" id="fErr" style="color:var(--red);min-height:1.2em"></div>
-    <button class="btn pri full" style="margin-top:6px" data-a="tmSave">${ic("send")}Save testimonial</button><div class="note">Goes to the Impact report's testimonials for the director's slides on the next sync. Ask first, every time.</div>`; }}; },
+    <button class="btn pri full" style="margin-top:6px" data-a="tmSave">${ic("send")}Save testimonial</button><div class="note">Ask first, every time.</div>`; }}; },
   issOne(id) { return {title: "Issue", html: () => { const x = D.park.open.find(o => o.id === id); return x ? issueCard(x) : `<div class="note">This issue is no longer on the phone.</div>`; }}; },
   entry(e) { return {title: e.r[2], ent: e, html: () => { const r = e.r, note = e.k === "issues" ? r[7] : e.k === "checkins" ? r[5] : r[9], ph = e.k === "issues" ? photoNames(r) : [];
     if (!D.rows[e.k].includes(r)) return `<div class="note">This record was sent and cleared from the phone.</div>`;
@@ -1762,7 +1756,7 @@ const SH = {
     <h3>Photos${this.photos.length ? " (" + this.photos.length + ")" : ""}</h3>
     <div class="thumbs">${this.photos.map((p, k) => `<div class="thumb"><img src="${p.url}" alt="Photo ${k + 1}"><button class="rm" data-rmph="${k}" aria-label="Remove photo ${k + 1}">×</button></div>`).join("")}</div>
     <div class="grid" style="margin-top:8px"><label class="btn">${ic("camera")}Take photo<input type="file" id="phCam" accept="image/*" capture="environment" hidden></label><label class="btn">${ic("image")}From gallery<input type="file" id="phLib" accept="image/*" multiple hidden></label></div>
-    <div class="note" id="phMsg">Photos are shrunk to save space (about 300 KB each).</div>
+    <div class="note" id="phMsg"></div>
     ${this.photos.length ? `<button class="btn full${this.star ? " pri" : ""}" style="margin-top:8px" data-a="starTog" aria-pressed="${this.star}">${this.star ? "★ Impact photo: yes" : "☆ Great photo for the Impact report?"}</button>` : ""}
     <button class="btn pri full" style="margin-top:12px" data-a="issueSave">Save issue${this.photos.length ? " with " + this.photos.length + " photo" + (this.photos.length === 1 ? "" : "s") : ""}</button>`; }}; },
   safety() {
@@ -1771,9 +1765,9 @@ const SH = {
   },
   note() { return {title: "Visit note", focus: 1, html: () => `<label class="f">Saved with this visit's check-in row<textarea id="vNote">${esc(D.park.cur.note)}</textarea></label>${micBtn("vNote")}<button class="btn pri full" style="margin-top:12px" data-a="noteSave">Save note</button>`}; },
   snow() { return {title: "Snow depth", focus: 1, html: () => `${fld("vSnow", "Inches", D.park.cur.snow)}<button class="btn pri full" style="margin-top:12px" data-a="snowSave">Save</button>`}; },
-  pu() { return {title: "Sync with ParkUniverse", html: () => `${fld("puE", "Email", D.email, "email")}<label class="f">Password<input id="puP" type="password" autocomplete="current-password"></label><label class="pf" style="justify-content:center;gap:10px"><input type="checkbox" id="puStay" ${D.stay !== false ? "checked" : ""} style="width:24px;height:24px"><span>Stay signed in, so new work sends by itself whenever there's signal</span></label><button class="btn pri full" style="margin-top:12px" data-a="puGo">${ic("send")}Sync</button><div id="puMsg" class="note"></div>`}; },
+  pu() { return {title: "Sync with ParkUniverse", html: () => `${fld("puE", "Email", D.email, "email")}<label class="f">Password<input id="puP" type="password" autocomplete="current-password"></label><label class="pf" style="grid-template-columns:auto auto;justify-content:center;gap:10px"><input type="checkbox" id="puStay" ${D.stay !== false ? "checked" : ""} style="width:24px;height:24px"><span>Stay signed in</span></label><button class="btn pri full" style="margin-top:12px" data-a="puGo">${ic("send")}Sync</button><div id="puMsg" class="note"></div>`}; },
   reading() { const L = latest(curPool) || {}; return {title: "Reading · " + POOLS[curPool].name, html: () => `<div class="two">${fld("rFc", "Free Cl (ppm)", "")}${fld("rCc", "Comb Cl (ppm)", "")}${fld("rPh", "pH", "")}${fld("rT", "Temp °F", "", "numeric")}</div><label class="f">Note<input id="rN"></label><div class="note">Last: FC ${fv(L.fc) || "–"}, CC ${fv(L.cc) || "–"}, pH ${fv(L.ph) || "–"}. Range FC ${fv(S().fcLo)}–${fv(S().fcHi)}, pH ${fv(S().phLo)}–${fv(S().phHi)}, CC under ${fv(S().ccMax)}.</div><div id="fErr" class="note c2"></div><button class="btn pri full" style="margin-top:12px" data-a="readSave">Save reading</button>`}; },
-  status() { return {title: "Status · " + POOLS[curPool].name, html: () => `<div class="list">${[1, 0, 2].map(s => `<button class="item" data-st="${s}"><div class="t"><div class="n">${STAT[s]}</div></div>${pstat(curPool) === s ? `<span class="pill ok">now</span>` : ""}</button>`).join("")}</div><div class="note">Weather hold and incidents have their own buttons.</div>`}; },
+  status() { return {title: "Status · " + POOLS[curPool].name, html: () => `<div class="list">${[1, 0, 2].map(s => `<button class="item" data-st="${s}"><div class="t"><div class="n">${STAT[s]}</div></div>${pstat(curPool) === s ? `<span class="pill ok">now</span>` : ""}</button>`).join("")}</div>`}; },
   ptasks() { tickDay(); return {title: "Opening checks", html: () => { const t = D.pool.ticks[curPool] || []; return `${TASKS.map((x, k) => `<button class="tick ${t.includes(k) ? "on" : ""}" data-tk="${k}"><span class="box">${t.includes(k) ? "✓" : ""}</span>${esc(x)}</button>`).join("")}<button class="btn pri full" style="margin-top:12px" data-a="tasksSave">Save checks (${t.length} of ${TASKS.length})</button>`; }}; },
   plog() { return {title: "Log · " + POOLS[curPool].name, html: () => `<label class="f">Type<select id="lT">${LOGTYPES.map(t => `<option>${t}</option>`).join("")}</select></label><label class="f">What happened<textarea id="lX"></textarea></label>${micBtn("lX")}<button class="btn pri full" style="margin-top:12px" data-a="logSave">Save to log</button>`}; },
   filter() { const info = D.pool.info[curPool] || {}; return {title: "Filter and flow", html: () => `<div class="two">${fld("fIn", "In psi", "")}${fld("fOut", "Out psi", "")}</div>${fld("fFlow", "Flow gpm", "", "numeric")}<label class="f">Backwashed?<select id="fBw"><option>No</option><option>Yes</option></select></label><label class="f">Note<input id="fN"></label><div class="note">${info.cleanPsi != null ? "Clean difference " + fv(info.cleanPsi) + " psi." : "Mark a reading after a backwash to set the clean difference."}</div><div id="fErr" class="note c2"></div><button class="btn pri full" style="margin-top:12px" data-a="filterSave">Save</button>`}; },
@@ -1925,7 +1919,7 @@ Object.assign(V, {
       <span class="pill ${x.qty <= x.low ? "bad" : ""}">${fv(x.qty)} ${esc(x.unit)}</span>
       <div class="row" style="gap:6px;justify-content:center"><button class="btn ghost sq" data-a="supMinus" data-id="${x.id}" aria-label="One less">−</button><button class="btn ghost sq" data-a="supPlus" data-id="${x.id}" aria-label="One more">+</button><button class="btn pri" style="min-height:44px" data-a="supUse" data-id="${x.id}">Use</button></div></div>`).join("")}</div>
     <div class="grid" style="margin-top:10px"><button class="btn" data-a="supAdd">${ic("box")}Add item</button><button class="btn" data-a="supShare">${ic("send")}Share list</button></div>
-    <div class="note">Use takes it off the count and records where. + and − fix the count after a delivery or a recount. Low items show on the Board and More. Synced to ParkUniverse.</div>
+    
     ${used.length ? `<h3>Recently used</h3><div class="list">${used.map(u => { const x = supItem(u[1]) || {name: u[1], unit: ""}; return `<div class="item"><div class="t"><div class="n">${fv(u[2])} ${esc(x.unit)} ${esc(x.name)}</div><div class="s">${esc(stamp(u[0]).us)} ${esc(stamp(u[0]).clock)}${u[3] ? " · " + esc(u[3]) : ""}${u[4] ? " · " + esc(u[4]) : ""}</div></div></div>`; }).join("")}</div>` : ""}`;
   },
   time() {
@@ -1934,7 +1928,7 @@ Object.assign(V, {
     <div class="card"><label class="f">Pay period<select id="tsPer">${[["this", "This week"], ["last", "Last week"], ["two", "Last 2 weeks"], ["month", "This month"], ["pmonth", "Last month"]].map(x => `<option value="${x[0]}" ${p === x[0] ? "selected" : ""}>${x[1]}</option>`).join("")}</select></label>
     <div class="facts"><div><b>${h(T.span)}</b><span>hours, first in to last out</span></div><div><b>${h(T.on)}</b><span>hours on site</span></div><div><b>${T.days.length}</b><span>days worked</span></div></div>
     <button class="btn pri full" style="margin-top:10px" data-a="tsShare">${ic("send")}Send time sheet</button><button class="btn ghost full" style="margin-top:8px" data-a="tsSave">Save to phone</button>
-    <div class="note">A spreadsheet (CSV) that opens in Excel or Google Sheets: one line per day, then every stop. Weeks start Monday. ${D.name ? "" : "Add your name under More > Settings so it's on the sheet."}</div></div>
+    ${D.name ? "" : `<div class="note">Add your name in Settings so it's on the sheet.</div>`}</div>
     <div class="list">${T.days.slice().reverse().map(x => `<div class="item"><div class="t"><div class="n">${new Date(x.d + "T12:00:00Z").toLocaleDateString("en-US", {weekday: "long", month: "short", day: "numeric", timeZone: "UTC"})}</div><div class="s">${esc(stamp(x.first).clock)} to ${esc(stamp(x.last).clock)} · ${x.v.length} stop${x.v.length === 1 ? "" : "s"} · ${hm(x.on)} on site</div></div><span class="pill">${h(x.span)} h</span></div>`).join("") || `<div class="empty">No check-ins in ${esc(T.label.toLowerCase())}.</div>`}</div>`;
   }
 });
@@ -1980,20 +1974,20 @@ Object.assign(A, {
 Object.assign(V, {
   equip() { const L = eqList().sort((a, b) => (a.left ?? 1e6) - (b.left ?? 1e6) || a.t.localeCompare(b.t)), P = VP();
     return `<button class="btn ghost" data-go="more" style="min-height:44px">‹ More</button><h2>Equipment</h2>
-    <div class="note">Service dates come from each equipment note's Service log in the vault. "Serviced" saves today's date here, and sync adds the line to the vault's log.${P.at ? " Vault data from " + ago(P.at) + "." : ""}</div>
+    ${P.at ? `<div class="note">Updated ${ago(P.at)}</div>` : ""}
     <div class="list">${L.map(e => `<div class="item"><div class="t"><div class="n">${esc(e.t)}</div><div class="s">${esc(e.desc)}${e.every ? " · every " + e.every + " days" : ""} · ${e.last ? "last " + esc(nice(e.last)) + (e.next ? ", next " + esc(nice(e.next)) : "") : "no service logged yet"}</div></div>${e.left != null ? `<span class="pill ${e.left < 0 ? "bad" : e.left <= 14 ? "warn" : "ok"}">${e.left < 0 ? Math.abs(e.left) + " d late" : e.left + " d"}</span>` : ""}<button class="btn ghost" style="min-height:44px" data-a="eqSvc" data-t="${esc(e.t)}">${ic("check")}Serviced</button></div>`).join("") || `<div class="empty">Sync with ParkUniverse to get the equipment list from the vault.</div>`}</div>`; },
   nap() { const L = napLeft(), opts = SITES.map((s, i) => [i, s.name]).sort((a, b) => a[1].localeCompare(b[1]));
     return `${backTo("more", "More")}<h2>Reports that need a park (${L.length})</h2>
-    <div class="note">These Park Universe reports have no park or pool, so they don't show on any place page. Pick the park; sync saves it on the report (only if nobody has placed it first). Guesses come from the report's title.</div>
+    
     <div class="list">${L.slice(0, 60).map(r => `<div class="item" style="flex-wrap:wrap"><div class="t"><div class="n">${esc(r.t)}</div><div class="s">${esc(nice(r.d))}${r.cat ? " · " + esc(r.cat) : ""}${r.g >= 0 ? " · guess: " + esc(SITES[r.g].name) : ""}</div></div>
       <div class="grid" style="width:100%">${r.g >= 0 ? `<button class="btn pri" data-a="napPick" data-id="${esc(r.id)}" data-i="${r.g}">${ic("check")}${esc(SITES[r.g].name)}</button>` : ""}<label class="f" style="margin:0"><select data-nap="${esc(r.id)}" aria-label="Pick the park for ${esc(r.t)}"><option value="">${r.g >= 0 ? "Somewhere else…" : "Pick the park…"}</option>${opts.map(o => `<option value="${o[0]}">${esc(o[1])}</option>`).join("")}</select></label><button class="btn ghost" data-a="napSkip" data-id="${esc(r.id)}">Skip</button></div></div>`).join("") || `<div class="empty">Every report has a park. Nice work.</div>`}</div>
-    ${L.length > 60 ? `<div class="note">Showing 60 of ${L.length}. Placed ones drop off the list, so the next ones come up.</div>` : ""}${(D.park.plq || []).length ? `<div class="note">${D.park.plq.length} picked, waiting to sync.</div>` : ""}`; },
+    ${L.length > 60 ? `<div class="note">Showing 60 of ${L.length}</div>` : ""}${(D.park.plq || []).length ? `<div class="note">${D.park.plq.length} picked, waiting to sync.</div>` : ""}`; },
   vroute() { const R = VP().route, st = vRouteStops(), left = st.filter(x => !x.done);
     if (!R) { D.routeVault = false; return V.route(); }
     const link = left.filter(x => x.i >= 0 && spotOf("park", x.i)).length ? routeLink(left.filter(x => x.i >= 0 && spotOf("park", x.i))) : "";
     return `<button class="btn ghost" data-go="list" style="min-height:44px">‹ Parks</button><h2>Vault route · ${st.length - left.length} of ${st.length} done</h2>
     ${routeSeg("vault")}
-    <div class="note">${esc(R.head || "Today's route board from the vault.")} Stops stay in the vault's order; check-ins tick them off.</div>
+    ${R.head ? `<div class="note">${esc(R.head)}</div>` : ""}
     ${link ? `<a class="btn pri full" style="text-decoration:none" href="${link}" target="_blank" rel="noopener">${ic("pin")}Directions for the stops left${left.length > 10 ? " (first 10)" : ""}</a>` : ""}${R.maps ? `<a class="btn ghost full" style="margin-top:8px;text-decoration:none" href="${esc(R.maps)}" target="_blank" rel="noopener">Whole route from ${esc(R.start || "the yard")}</a>` : ""}
     <div class="list">${st.map((x, k) => x.i >= 0 ? `<button class="item" data-site="${x.i}"><div class="t"><div class="n">${x.done ? "✓ " : k + 1 + ". "}${esc(SITES[x.i].name)}</div><div class="s">${esc(x.why)}</div></div><div class="dist">${fmtDist(dTo("park", x.i))}</div></button>` : `<div class="item"><div class="t"><div class="n">${k + 1}. ${esc(x.p)}</div><div class="s">${esc(x.why)} · not on this phone's park list</div></div></div>`).join("")}</div>`; }
 });
@@ -2002,16 +1996,16 @@ Object.assign(SH, {
   rep(t) { const r = (VP().repeats || []).find(x => x.t === t); return {title: "Repeat problem", html: () => repeatHtml(r) + (r && r.sop ? sopHtml(sopByName(r.sop)) : "")}; },
   eq(t) { return {title: t + " serviced", t, focus: 0, html: () => `<label class="f">Date<input id="eqD" type="date" value="${stamp().iso}" max="${stamp().iso}"></label>
     <label class="f">What was done (optional)<textarea id="eqN" placeholder="Oil change, new filter…"></textarea></label>${micBtn("eqN")}<div class="small" id="fErr" style="color:var(--red);min-height:1.2em"></div>
-    <button class="btn pri full" style="margin-top:6px" data-a="eqSave">${ic("check")}Save</button><div class="note">Sync adds it to the vault's Service log for ${esc(t)}, which sets the next service date.</div>`}; },
+    <button class="btn pri full" style="margin-top:6px" data-a="eqSave">${ic("check")}Save</button>`}; },
   season(t) { const s = (VP().seasons || []).find(x => x.t === t) || {t, play: [], see: []}, key = s.t + "|" + s.start;
     return {title: s.t, html: () => { const tk = (D.seasonTicks || {})[key] || [];
       return `<div class="muted">${esc(s.desc || "")}${s.start ? " Starts " + esc(nice(s.start)) + "." : ""}</div>
-      ${(s.play || []).map((x, k) => `<button class="tick ${tk.includes(k) || x[0] ? "on" : ""}" data-a="seasonTick" data-k="${k}" data-t="${esc(s.t)}"><span class="box">${tk.includes(k) || x[0] ? "✓" : ""}</span>${esc(x[1])}</button>`).join("") || `<div class="note">No playbook steps yet. Add them under Playbook in the vault's ${esc(s.t)} note; they show up here after the next refresh and sync.</div>`}
-      ${(s.see || []).length ? `<div class="note">Also see in the vault: ${s.see.map(esc).join(", ")}.</div>` : ""}<div class="note">Ticks are kept on this phone for this season.</div>`; }}; },
+      ${(s.play || []).map((x, k) => `<button class="tick ${tk.includes(k) || x[0] ? "on" : ""}" data-a="seasonTick" data-k="${k}" data-t="${esc(s.t)}"><span class="box">${tk.includes(k) || x[0] ? "✓" : ""}</span>${esc(x[1])}</button>`).join("") || `<div class="note">No playbook steps yet.</div>`}
+      ${(s.see || []).length ? `<div class="note">Also see in the vault: ${s.see.map(esc).join(", ")}.</div>` : ""}`; }}; },
   newTask(i) { return {title: "Add a task", i, focus: 1, html: () => `<div class="muted">${i >= 0 ? esc(SITES[i].name) : "No park"}</div><label class="f">What needs doing<input id="ntL" autocomplete="off" placeholder="Fix gate latch"></label>${micBtn("ntL")}
     <div class="two"><label class="f">Priority<select id="ntP"><option>Normal</option><option>High</option><option>Safety</option></select></label><label class="f">Due (optional)<input id="ntD" type="date" min="${stamp().iso}"></label></div>
     <label class="f">Note (optional)<textarea id="ntN"></textarea></label><div class="small" id="fErr" style="color:var(--red);min-height:1.2em"></div>
-    <button class="btn pri full" style="margin-top:6px" data-a="newTaskSave">${ic("check")}Add task</button><div class="note">Sync adds it to Park Universe's tasks, and the vault's Crew tasks list shows it after the next refresh.</div>`}; }
+    <button class="btn pri full" style="margin-top:6px" data-a="newTaskSave">${ic("check")}Add task</button>`}; }
 });
 Object.assign(A, {
   sopOpen(e) { open(SH.sop(e.target.closest("[data-t]").dataset.t)); },
