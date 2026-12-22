@@ -150,6 +150,21 @@ header h1{flex:1 0 auto}
 .scanv{width:100%;border-radius:14px;background:#000;aspect-ratio:1;object-fit:cover;display:block}
 .btn.sq{min-height:44px;min-width:48px;justify-content:center;font-size:22px;padding:6px}
 .lnk{background:none;border:0;color:inherit;padding:0;width:100%}
+/* v2.8 tidy pages: menu rows, switch across the top of Recent, short park rows */
+.mrow{display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:58px;padding:7px 14px;border:0;border-bottom:1px solid var(--line);background:none;text-align:center}
+.mrow:last-child{border-bottom:0}
+.mrow>svg{width:24px;height:24px;color:var(--acc)}
+.mrow .n{font-weight:650;display:block}.mrow .s{font-size:15px;color:var(--mut);display:block;line-height:1.3}
+.mrow .go{min-width:26px;color:var(--mut);font-size:22px;line-height:1}
+.mrow .mini{width:48px;height:48px;border-radius:10px;object-fit:cover;background:var(--card2);display:grid;place-items:center;color:var(--mut)}
+.mrow:has(.mini){grid-template-columns:48px minmax(0,1fr) auto}
+.seg.wide{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:4px 0 12px}
+.find{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:8px}
+.find .btn{padding:0;min-height:50px}
+#lst .item{min-height:0;padding:10px 14px;row-gap:3px;column-gap:9px}
+#lst .pill{padding:2px 9px}#lst .dist{min-width:0}
+details.fold{border-top:1px solid var(--line);margin-top:10px}
+details.fold summary{min-height:48px;display:flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer}
 </style>
 </head>
 <body>
@@ -570,7 +585,7 @@ async function puSync(email, pass, refresh) {
   const cleared = D.keepAfterSync ? 0 : await clearSynced();
   repErr += chkErr ? " " + chkErr : "";
   if (/\b40[13]\b/.test(sendErr + repErr)) return "Not sent: your ParkUniverse login is a Viewer, which can only read. Ask an admin to make you an Editor. " + `Got ${got.parks} parks, ${got.assets} assets.`;
-  return (sendErr ? "Check-ins not sent: " + sendErr + ". " : sent ? `Sent ${sent} check-in${sent === 1 ? "" : "s"}. ` : "") + (repErr ? "Issues not all sent: " + repErr + ". " : reps ? `Sent ${reps} issue${reps === 1 ? "" : "s"} to Field Reports. ` : "") + (fx ? `Sent ${fx} fixed issue${fx === 1 ? "" : "s"}. ` : "") + (chk ? `Sent ${chk} safety check${chk === 1 ? "" : "s"}. ` : "") + (pl ? `Sent ${pl} pool record${pl === 1 ? "" : "s"}. ` : "") + (su ? `Sent ${su} supply use${su === 1 ? "" : "s"}. ` : "") + (tk ? `Closed ${tk} task${tk === 1 ? "" : "s"}. ` : "") + (tm ? `Sent ${tm} testimonial${tm === 1 ? "" : "s"}. ` : "") + (vb ? `Sent ${vb} place${vb === 1 ? "" : "s"}, task${vb === 1 ? "" : "s"} or service date${vb === 1 ? "" : "s"}. ` : "") + (pins ? `Added ${pins} park pin${pins === 1 ? "" : "s"}. ` : "") + `Got ${got.parks} parks, ${got.assets} assets.` + (cleared ? ` Cleared ${cleared} synced record${cleared === 1 ? "" : "s"} from the phone.` : "") + (rh ? ` ${rh} set-aside record${rh === 1 ? "" : "s"} went through.` : "") + (heldN() ? ` ${heldN()} record${heldN() === 1 ? " was" : "s were"} turned down by ParkUniverse and set aside (see More).` : "");
+  return (sendErr ? "Check-ins not sent: " + sendErr + ". " : sent ? `Sent ${sent} check-in${sent === 1 ? "" : "s"}. ` : "") + (repErr ? "Issues not all sent: " + repErr + ". " : reps ? `Sent ${reps} issue${reps === 1 ? "" : "s"} to Field Reports. ` : "") + (fx ? `Sent ${fx} fixed issue${fx === 1 ? "" : "s"}. ` : "") + (chk ? `Sent ${chk} safety check${chk === 1 ? "" : "s"}. ` : "") + (pl ? `Sent ${pl} pool record${pl === 1 ? "" : "s"}. ` : "") + (su ? `Sent ${su} supply use${su === 1 ? "" : "s"}. ` : "") + (tk ? `Closed ${tk} task${tk === 1 ? "" : "s"}. ` : "") + (tm ? `Sent ${tm} testimonial${tm === 1 ? "" : "s"}. ` : "") + (vb ? `Sent ${vb} place${vb === 1 ? "" : "s"}, task${vb === 1 ? "" : "s"} or service date${vb === 1 ? "" : "s"}. ` : "") + (pins ? `Added ${pins} park pin${pins === 1 ? "" : "s"}. ` : "") + `Got ${got.parks} parks, ${got.assets} assets.` + (cleared ? ` Cleared ${cleared} synced record${cleared === 1 ? "" : "s"} from the phone.` : "") + (rh ? ` ${rh} set-aside record${rh === 1 ? "" : "s"} went through.` : "") + (heldN() ? ` ${heldN()} record${heldN() === 1 ? " was" : "s were"} turned down by ParkUniverse and set aside (see More > Sync).` : "");
 }
 // Delete from the phone only what ParkUniverse confirmed. Check-ins during an open storm stay until it ends (Storm counts on them);
 // each park's last visit date is kept, so "days since" still works.
@@ -636,25 +651,30 @@ async function frPhoto(name) {
   finally { URL.revokeObjectURL(u); }
 }
 async function puSendIssues(token, uid) {
-  let n = 0;
+  let n = 0, fail = null;
   for (const q of [...D.park.iq]) {
     const qs = SITES.find(x => x.name === q.site), cm0 = FR_CAT[q.issue] || FR_CAT.Other, cm = (qs && qs.type === "Pool") || /\bpool$/i.test(q.site) ? ["Pools", cm0[1]] : cm0, loc = puName(q.site), title = ((q.repeat >= 3 ? "Repeat (" + q.repeat + "x in 90 days): " : "") + q.issue + (q.note ? ": " + q.note.split("\n")[0] : "")).slice(0, 70);
     const photo = q.photos.length ? await frPhoto(q.photos[0]) : "";
     const notes = [q.zone ? "Zone: " + q.zone : "", q.note, "From Park Pool Check (phone) by " + (D.name || "phone"), q.photos.length > 1 ? "All " + q.photos.length + " photos are saved with this report in ParkUniverse's photos." : ""].filter(Boolean).join("\n");
     const doc = {created: new Date(q.t).toISOString(), by: uid, cat: cm[0], title, pri: q.repeat >= 3 ? "High" : cm[1], loc, contractor: "", resp: "", cn: "", cc: "", cp: "", ce: "", notes, photo}; if (q.zone) doc.zone = q.zone; if (q.star && photo) doc.star = true;
-    const fid = "fr_" + q.id; let pc = 0;
-    for (let k = 0; k < q.photos.length; k++) { const pr = await PH.get(q.photos[k]).catch(() => null); if (!pr) continue;
-      const pid = q.id + "-" + (k + 1), path = fid + "/" + pid + ".jpg";
-      const up = await fetch(PU_URL + "/storage/v1/object/pu-photos/" + path, {method: "POST", headers: {apikey: PU_KEY, Authorization: "Bearer " + token, "Content-Type": "image/jpeg", "x-upsert": "true"}, body: pr.blob});
-      if (!up.ok) throw new Error("photo (" + up.status + ")");
-      const pw = await puReq("POST", "/rest/v1/photos", [{id: pid, item_id: fid, path, taken_at: new Date(pr.t || q.t).toISOString(), lat: q.lat, lng: q.lon, acc: null}], token, "resolution=merge-duplicates,return=minimal");
-      if (pw.code < 200 || pw.code >= 300) throw new Error("photo (" + pw.code + ")"); pc++; }
-    const row = {id: fid, layer: "work", type: "frrep", park: loc, label: title.slice(0, 80), lat: q.lat, lng: q.lon, notes: null, props: {doc}, photo_count: pc, last_photo: pc ? new Date(q.t).toISOString() : null, deleted: false, created_at: new Date(q.t).toISOString()};
-    const r = await puPost([row], token, "resolution=ignore-duplicates,return=minimal", "Issue");
-    if (r.code < 200 || r.code >= 300) throw new Error("(" + r.code + ")");
+    // The report goes first: ParkUniverse only takes a photo record for a report it already has.
+    const fid = "fr_" + q.id, pics = []; for (const nm of q.photos) { const pr = await PH.get(nm).catch(() => null); if (pr) pics.push([q.photos.indexOf(nm) + 1, pr]); }
+    try {
+      const row = {id: fid, layer: "work", type: "frrep", park: loc, label: title.slice(0, 80), lat: q.lat, lng: q.lon, notes: null, props: {doc}, photo_count: pics.length, last_photo: pics.length ? new Date(q.t).toISOString() : null, deleted: false, created_at: new Date(q.t).toISOString()};
+      const r = await puPost([row], token, "resolution=ignore-duplicates,return=minimal", "Issue");
+      if (r.code < 200 || r.code >= 300) throw new Error("(" + r.code + ")");
+      if (r.held) continue;   // set aside: stays in the queue with its photos until ParkUniverse takes the report
+      for (const [k, pr] of pics) {
+        const pid = q.id + "-" + k, path = fid + "/" + pid + ".jpg";
+        const up = await fetch(PU_URL + "/storage/v1/object/pu-photos/" + path, {method: "POST", headers: {apikey: PU_KEY, Authorization: "Bearer " + token, "Content-Type": "image/jpeg", "x-upsert": "true"}, body: pr.blob});
+        if (!up.ok) throw new Error("photo (" + up.status + ")");
+        const pw = await puReq("POST", "/rest/v1/photos", [{id: pid, item_id: fid, path, taken_at: new Date(pr.t || q.t).toISOString(), lat: q.lat, lng: q.lon, acc: null}], token, "resolution=merge-duplicates,return=minimal");
+        if (pw.code < 200 || pw.code >= 300) throw new Error("photo (" + pw.code + ")"); }
+    } catch (x) { fail = fail || x; continue; }   // one stuck issue never holds up the others; it stays queued
     sentMark("is", [q.us, q.clock, q.site, q.issue, q.note].join("|"));
     D.park.iq = D.park.iq.filter(x => x.id !== q.id); save(); n++;
   }
+  if (fail) throw fail;
   return n;
 }
 // Safety checks: every check is kept as a check-off record (run "safety"); a check with any Fail also becomes a Field Report.
@@ -902,10 +922,15 @@ function planCard() {
   if (!D.park.plan || D.park.cur) return "";
   const st = planStops(), left = st.filter(x => !x.today), next = left[0];
   if (!st.length) return `<div class="card"><b>Today's plan</b><div class="small muted">Nothing needs attention right now. Nice work.</div></div>`;
-  return `<div class="card banner"><b>Today's plan: ${st.length - left.length} of ${st.length} done</b><div class="small muted">${next ? "Next: " + esc(SITES[next.i].name) + (next.leg >= 0 ? " (" + fmtDist(next.leg) + ")" : "") + " · " + esc(next.why[0]) : "Every stop is done today."}</div>
+  if (!left.length) return `<div class="list">${menuRow("check", "Today's plan is done", `All ${st.length} stop${st.length === 1 ? "" : "s"} visited`, `data-go="route"`)}</div>`;
+  return `<div class="card banner"><b>Today's plan: ${st.length - left.length} of ${st.length} done</b><div class="small muted">Next: ${esc(SITES[next.i].name)}${next.leg >= 0 ? " (" + fmtDist(next.leg) + ")" : ""} · ${esc(next.why[0])}</div>
     <div class="grid"><button class="btn pri" data-go="route" style="grid-column:1/-1">${ic("pin")}Open today's plan</button></div></div>`;
 }
 
+// One line of a menu: icon, name, what's going on there, and a count when something needs a look
+function menuRow(icon, name, sub, attr, n, tone) {
+  return `<button class="mrow" ${attr}>${ic(icon)}<span><span class="n">${esc(name)}</span><span class="s">${esc(sub)}</span></span>${n ? `<span class="pill ${tone || "warn"}">${n}</span>` : `<span class="go" aria-hidden="true">›</span>`}</button>`;
+}
 // The plan's top 5, saved in Park Universe as one record ("plan-today") so the T-Deck can show it after its own sync
 async function puSendPlan(token, who) {
   if (!D.park.plan) return 0;
@@ -1165,9 +1190,9 @@ function wrapText(w, label) {
 }
 function wrapCard() {
   const w = wrapUp();
-  return `<h2>Today's wrap-up</h2><div class="card"><div class="facts"><div><b>${w.parks}</b><span>parks checked</span></div><div><b>${hm(w.min).replace(" min", "m").replace(" h ", "h ")}</b><span>time on site</span></div><div><b>${w.v.length}</b><span>stops</span></div>
+  return `<div class="card"><div class="facts" style="margin-top:0"><div><b>${w.parks}</b><span>parks checked</span></div><div><b>${hm(w.min).replace(" min", "m").replace(" h ", "h ")}</b><span>time on site</span></div><div><b>${w.v.length}</b><span>stops</span></div>
     <div><b>${w.found.length}</b><span>issues found</span></div><div><b>${w.fixed.length}</b><span>issues fixed</span></div><div><b>${w.checks.length}</b><span>safety checks</span></div></div>
-    ${w.v.length ? `<div class="small muted">${w.v.map(x => `${esc(stamp(x.in).clock)}–${esc(stamp(x.out).clock)} ${esc(x.site)}`).join("<br>")}</div>` : `<div class="small muted">No visits yet today.</div>`}
+    ${w.v.length ? `${w.v.length > 5 && !allStops ? `<div class="small muted">Last 5 stops</div>` : ""}<div class="small muted">${(allStops ? w.v : w.v.slice(-5)).map(x => `${esc(stamp(x.in).clock)}–${esc(stamp(x.out).clock)} ${esc(x.site)}`).join("<br>")}</div>${w.v.length > 5 ? `<button class="btn ghost full" style="margin-top:10px" data-a="stopsAll" aria-expanded="${allStops}">${allStops ? "Show fewer stops" : `Show all ${w.v.length} stops`}</button>` : ""}` : `<div class="small muted">No visits yet today.</div>`}
     <button class="btn pri full" style="margin-top:10px" data-a="wrapShare">${ic("send")}Share today's wrap-up</button></div>`;
 }
 
@@ -1438,16 +1463,17 @@ async function puSendVaultBits(token, who) {
 }
 
 // ---------- Views ----------
+let recTab = "today", allStops = false, histN = 20;   // Recent: which part is open, and how much of it
 let view = "list", curPool = 0, filt = "all", q = "", sheet = null;
 const NAVS = {parks: [["list", "Parks", "list"], ["storm", "Storm", "storm"], ["recent", "Recent", "clock"], ["more", "More", "more"]],
   pools: [["board", "Board", "board"], ["holdv", "Hold", "storm"], ["report", "Report", "file"], ["pmore", "More", "more"]]};
-function go(v) { view = v; window.scrollTo(0, 0); render(); }
+function go(v) { if (v === "recent" && view !== "recent") { recTab = "today"; allStops = false; histN = 20; } view = v; window.scrollTo(0, 0); render(); }
 function render() {
   const P = D.mode === "pools"; document.body.classList.toggle("pools", P);
   $("ttl").textContent = P ? "Pool Check" : "Park Check";
   $("mParks").classList.toggle("on", !P); $("mPools").classList.toggle("on", P);
-  if (!NAVS[D.mode].some(n => n[0] === view) && !(P && view === "pool") && !(!P && ["route", "vroute", "nap", "equip"].includes(view)) && !["supplies", "time"].includes(view)) view = NAVS[D.mode][0][0];
-  $("nav").innerHTML = NAVS[D.mode].map(n => `<button data-go="${n[0]}" class="${view === n[0] || (view === "pool" && n[0] === "board") || (["route", "vroute"].includes(view) && n[0] === "list") || (view === "nap" && n[0] === "recent") || (["supplies", "time", "equip"].includes(view) && /more/.test(n[0])) ? "on" : ""}">${ic(n[2])}${n[1]}</button>`).join("");
+  if (!NAVS[D.mode].some(n => n[0] === view) && !(P && view === "pool") && !(!P && ["route", "vroute", "nap", "equip", "sync", "reports", "files", "settings"].includes(view)) && !["supplies", "time"].includes(view)) view = NAVS[D.mode][0][0];
+  $("nav").innerHTML = NAVS[D.mode].map(n => `<button data-go="${n[0]}" class="${view === n[0] || (view === "pool" && n[0] === "board") || (["route", "vroute"].includes(view) && n[0] === "list") || (["supplies", "time", "equip", "nap", "sync", "reports", "files", "settings"].includes(view) && /more/.test(n[0])) ? "on" : ""}">${ic(n[2])}${n[1]}</button>`).join("");
   $("main").innerHTML = netBar() + (V[view] || V.list)();
   drawSheet(); fillThumbs(); wakeSync();
 }
@@ -1463,6 +1489,24 @@ function visitCard() {
   <button class="btn" data-a="newTask" data-i="${c.i}" style="grid-column:1/-1">${ic("flag")}Add a task here</button>
   <button class="btn pri" data-a="out" style="grid-column:1/-1">${ic("door")}Check out</button></div></div>${repeatsAt(c.i).map(r => repeatHtml(r, true)).join("")}${napCard(c.i)}${taskList(c.i)}`;
 }
+const backTo = (v, name) => `<button class="btn ghost" data-go="${v}" style="min-height:44px">‹ ${name}</button>`;
+const onOff = (on, off, is) => `<div class="seg"><button data-a="${on}" class="${is ? "on" : ""}">On</button><button data-a="${off}" class="${is ? "" : "on"}">Off</button></div>`;
+function syncRow() { const n = pendingN(), h = heldN();
+  return menuRow("send", "Sync", `${D.park.puLast ? ago(D.park.puLast) : "Not synced yet"}${D.puAuth && D.autoSync === false ? " · auto off" : ""}`, `data-go="sync"`, n || h ? [n ? n + " waiting" : "", h ? h + " set aside" : ""].filter(Boolean).join(", ") : 0); }
+function issueRow(x) { const d = stamp(x.fixedAt || x.t);
+  return `<button class="mrow" data-a="issOpen" data-id="${esc(x.id)}">${x.before ? `<img class="mini" src="${x.before}" alt="">` : `<span class="mini">${ic("warn")}</span>`}<span><span class="n">${esc(x.issue)} · ${esc(x.site)}</span><span class="s">${x.fixedAt ? "Fixed " : "Found "}${esc(d.us)}${x.note ? " · " + esc(x.note.length > 60 ? x.note.slice(0, 60) + "…" : x.note) : ""}</span></span>${!x.fixedAt && x.repeat >= 3 ? `<span class="pill org">×${x.repeat}</span>` : `<span class="go" aria-hidden="true">›</span>`}</button>`; }
+function recIssues() { const oi = openIssues(), fx = D.park.open.filter(x => x.fixedAt).sort((a, b) => b.fixedAt - a.fixedAt).slice(0, 10);
+  return `${napCard()}${oi.length ? `<div class="list">${oi.map(issueRow).join("")}</div><div class="note">Tap one for photos, how to fix it, and Mark fixed.</div>` : `<div class="note">No open issues.</div>`}${fx.length ? `<h3>Recently fixed</h3><div class="list">${fx.map(issueRow).join("")}</div>` : ""}`; }
+const entWhat = e => { const r = e.r; return e.k === "checkins" ? `Visit ${r[1]}–${r[3]} · ${r[4]} min` : e.k === "issues" ? `Issue: ${r[3]}` : `Safety check: ${r[3]} at ${r[1]}`; };
+let histRows = [];   // rows as last drawn, so a tap finds its entry
+function recHistory() {
+  const all = []; for (const k of ["checkins", "issues", "checks"]) D.rows[k].forEach(r => all.push({k, r}));
+  all.sort((a, b) => sortKey(b) - sortKey(a)); histRows = all.slice(0, histN);
+  let day = "", h = "";
+  histRows.forEach((e, n) => { const r = e.r; if (r[0] !== day) { h += `${day ? "</div>" : ""}<h3>${r[0] === stamp().us ? "Today" : esc(r[0])}</h3><div class="list">`; day = r[0]; }
+    h += `<button class="mrow" data-a="entOpen" data-n="${n}">${ic(e.k === "checkins" ? "pin" : e.k === "issues" ? "warn" : "shield")}<span><span class="n">${esc(r[2])}</span><span class="s">${esc(entWhat(e))}</span></span><span class="go" aria-hidden="true">›</span></button>`; });
+  return h ? `${h}</div>${all.length > histN ? `<button class="btn ghost full" data-a="histMore">Show more (${all.length - histN} left)</button>` : ""}` : `<div class="empty">Nothing waiting on this phone. Synced records are in ParkUniverse.</div>`;
+}
 const V = {
   list() {
     const lv = lastVisits(), ql = q.trim().toLowerCase();
@@ -1477,10 +1521,10 @@ const V = {
     const rows = idx.map(i => {
       const s = SITES[i], dd = daysSince(lv, s.name), d = dTo("park", i), here = D.park.cur && D.park.cur.i === i;
       const pill = dd < 0 ? `<span class="pill bad">never</span>` : dd === 0 ? `<span class="pill ok">today</span>` : `<span class="pill ${dd > odPark() ? "bad" : dd > odPark() / 2 ? "warn" : ""}">${dd} d</span>`;
-      return `<button class="item" data-site="${i}"><div class="t"><div class="n">${here ? "● " : ""}${esc(s.name)}</div><div class="s">${esc(s.type)}${s.play ? " · playground" : ""}${s.route ? " · route " + s.route : ""}${s.alias ? " · was " + esc(s.alias) : ""}</div></div>${pill}<div class="dist">${fmtDist(d)}</div></button>`;
+      return `<button class="item" data-site="${i}"><div class="t"><div class="n">${here ? "● " : ""}${esc(s.name)}</div></div>${pill}<span class="dist">${esc(s.type)}</span>${d >= 0 ? `<span class="dist">${fmtDist(d)}</span>` : ""}</button>`;
     }).join("");
     const over = SITES.filter(s => { const d = daysSince(lv, s.name); return d < 0 || d > odPark(); }).length, op = overdueParks().length;
-    return `${visitCard()}${planCard()}${vaultBanners()}${op && !D.park.cur && !D.park.plan ? `<div class="card banner"><b>${op} park${op === 1 ? "" : "s"} overdue</b><div class="small muted">Not visited in ${odPark()} days.</div><div class="grid"><button class="btn" data-f="overdue">Show them</button><button class="btn pri" data-go="route">${ic("pin")}Plan route</button></div></div>` : ""}<button class="btn full" style="margin-bottom:8px;justify-content:center" data-a="scan">${ic("qr")}Scan park QR to check in</button><input class="search" id="q" type="search" placeholder="Search ${SITES.length} parks and pools" value="${esc(q)}" autocomplete="off">
+    return `${visitCard()}${planCard()}${vaultBanners()}${op && !D.park.cur && !D.park.plan ? `<div class="card banner"><b>${op} park${op === 1 ? "" : "s"} overdue</b><div class="small muted">Not visited in ${odPark()} days.</div><div class="grid"><button class="btn" data-f="overdue">Show them</button><button class="btn pri" data-go="route">${ic("pin")}Plan route</button></div></div>` : ""}<div class="find"><input class="search" id="q" type="search" placeholder="Search ${SITES.length} parks and pools" value="${esc(q)}" autocomplete="off"><button class="btn" data-a="scan" aria-label="Scan park QR to check in">${ic("qr")}</button></div>
     <div class="chips">${[["all", "All"], ["parks", "Parks"], ["pools", "Pools"], ["overdue", `Overdue (${over})`], ["play", "Playgrounds"], ["route", D.park.plan ? "Today's plan" : "Today's route"]].map(c => `<button data-f="${c[0]}" class="${filt === c[0] ? "on" : ""}">${c[1]}</button>`).join("")}</div>
     <div class="note">${pos ? "Nearest first." : "Turn on location to sort nearest first and get check-in prompts."} Red = not visited in ${odPark()} days.</div>
     <div class="list" id="lst">${rows || `<div class="empty">No match.</div>`}</div>`;
@@ -1488,14 +1532,14 @@ const V = {
   storm() {
     const st = D.park.storm;
     if (!st) return `<h2>Storm mode</h2><div class="card"><p>Start a storm to track a snow run: every park checked in since the start counts as done, the rest are listed nearest first.</p>
-      <button class="btn pri full" data-a="stormStart">${ic("storm")}Start a storm</button></div>${puCard()}`;
+      <button class="btn pri full" data-a="stormStart">${ic("storm")}Start a storm</button></div><div class="list">${syncRow()}</div>`;
     const done = new Set(); for (const r of D.rows.checkins) { const iso = isoFromUs(r[0]); if (!iso) continue; if (epochOf(iso, to24(r[1])) >= st.start - 6e4) done.add(r[2]); }
     let left = SITES.map((s, i) => i).filter(i => SITES[i].type !== "Pool" && !done.has(SITES[i].name) && !(SITES[i].alias && done.has(SITES[i].alias)));
     const total = SITES.filter(s => s.type !== "Pool").length;
     left.sort((a, b) => { const x = dTo("park", a), y = dTo("park", b); return (x < 0 ? 1e12 : x) - (y < 0 ? 1e12 : y); });
     return `<h2>Storm: ${total - left.length} of ${total} done</h2><div class="small muted">Started ${esc(stamp(st.start).us)} ${esc(stamp(st.start).clock)}</div>
     ${visitCard()}<div class="list">${left.map(i => `<button class="item" data-site="${i}"><div class="t"><div class="n">${esc(SITES[i].name)}</div><div class="s">${esc(SITES[i].type)}</div></div><div class="dist">${fmtDist(dTo("park", i))}</div></button>`).join("") || `<div class="empty">Every park is done.</div>`}</div>
-    ${puCard()}<button class="btn ghost full" data-a="stormEnd">End storm</button>`;
+    <div class="list">${syncRow()}</div><button class="btn ghost full" data-a="stormEnd">End storm</button>`;
   },
   route() {
     if (D.routeVault && VP().route) return V.vroute();
@@ -1518,36 +1562,51 @@ const V = {
     <div class="list">${st.map((x, k) => `<button class="item" data-site="${x.i}"><div class="t"><div class="n">${x.today ? "✓ " : k + 1 + ". "}${esc(SITES[x.i].name)}${x === next ? " · next" : ""}</div><div class="s">${esc(x.why.join(" · "))}</div></div><span class="pill ${x.score >= 12 ? "bad" : "warn"}">${x.score}</span>${x.leg >= 0 && !x.today ? `<div class="dist">+${fmtDist(x.leg)}</div>` : ""}</button>`).join("") || `<div class="empty">Nothing needs attention right now. Nice work.</div>`}</div>
     <h3>Top 12 parks and pools by need</h3><div class="list">${all.map(x => `<button class="item" data-site="${x.i}"><div class="t"><div class="n">${esc(SITES[x.i].name)}</div><div class="s">${esc(x.why.join(" · "))}</div></div><span class="pill ${x.score >= 12 ? "bad" : x.score >= PLAN_NEED ? "warn" : ""}">${x.score}</span></button>`).join("")}</div>`;
   },
+  // Recent: one page, three short parts. Today (wrap-up), Issues (open and fixed), History (everything still on this phone).
   recent() {
-    const oi = openIssues(), fx = D.park.open.filter(x => x.fixedAt).sort((a, b) => b.fixedAt - a.fixedAt).slice(0, 10);
-    const issuesHtml = `<h2>Issues</h2>${oi.length ? oi.map(issueCard).join("") : `<div class="note">No open issues.</div>`}${fx.length ? `<h3>Recently fixed</h3>${fx.map(issueCard).join("")}` : ""}`;
-    const all = []; for (const k of ["checkins", "issues", "checks"]) D.rows[k].forEach((r, j) => all.push({k, j, r}));
-    all.sort((a, b) => sortKey(b) - sortKey(a));
-    return `${wrapCard()}${napCard()}${issuesHtml}<h2>Recent entries</h2><div class="list">${all.slice(0, 60).map(e => { const r = e.r;
-      const what = e.k === "checkins" ? `Visit ${esc(r[1])}–${esc(r[3])} · ${esc(r[4])} min` : e.k === "issues" ? `Issue: ${esc(r[3])}` : `Safety check: ${esc(r[3])}`;
-      return `<div class="item"><div class="t"><div class="n">${esc(r[2])}</div><div class="s">${esc(r[0])} · ${what}${(e.k === "issues" ? r[7] : e.k === "checkins" ? r[5] : "") ? " · " + esc(e.k === "issues" ? r[7] : r[5]) : ""}</div>${e.k === "issues" && photoNames(r).length ? `<div class="thumbs sm">${photoNames(r).map(n => `<button class="thumb" data-view="${esc(n)}"><img data-ph="${esc(n)}" alt="Issue photo"></button>`).join("")}</div>` : ""}</div><button class="btn ghost" style="min-height:44px" data-del="${e.k}:${e.j}">Delete</button></div>`; }).join("") || `<div class="empty">Nothing yet. Check in at a park to start.</div>`}</div>`;
+    const n = openIssues().length, L = napLeft().length;
+    return `<div class="seg wide">${[["today", "Today"], ["issues", "Issues" + (n + L ? ` (${n + L})` : "")], ["history", "History"]].map(x => `<button data-a="recTab" data-t="${x[0]}" class="${recTab === x[0] ? "on" : ""}" aria-pressed="${recTab === x[0]}">${x[1]}</button>`).join("")}</div>${recTab === "issues" ? recIssues() : recTab === "history" ? recHistory() : wrapCard()}`;
   },
+  // More: a short menu. Each line says what's going on there and opens its own page.
   more() {
+    const st = monthStats(stamp().iso.slice(0, 7)), low = supLow().length, due = eqDue().length, nap = napLeft().length;
+    return `<div class="list" style="margin-top:4px">${syncRow()}
+    ${menuRow("board", "Reports", `${st.visits} check-in${st.visits === 1 ? "" : "s"} this month`, `data-go="reports"`)}
+    ${menuRow("cal", "Time sheet", "Hours and stops for payroll", `data-go="time"`)}</div>
+    <div class="list">${menuRow("box", "Supplies", low ? "Running low" : "Counts and what was used", `data-go="supplies"`, low ? low + " low" : 0)}
+    ${menuRow("gauge", "Equipment", due ? "Service coming up" : "Service dates", `data-go="equip"`, due ? due + " due" : 0)}
+    ${nap ? menuRow("pin", "Reports with no park", "Pick where they belong", `data-go="nap"`, nap) : ""}
+    ${menuRow("qr", "Park QR codes", "Print the check-in sheet", `data-a="qrPdf"`)}</div>
+    <div class="list">${menuRow("file", "Files and backup", "Save, share or restore", `data-go="files"`)}
+    ${menuRow("shield", "Settings", "Name, check-in, alerts, photos", `data-go="settings"`)}</div>`;
+  },
+  sync() { return `${backTo("more", "More")}<h2>Sync</h2>${puCard()}
+    <div class="card"><div class="pf"><div><b>Clear after sync</b><div class="small muted">Remove records from this phone once ParkUniverse has them. Anything not sent stays.</div></div>${onOff("clrOn", "clrOff", !D.keepAfterSync)}</div></div>`; },
+  reports() {
     const ms = lastMonths(12), sel = ms.includes(D.mSel) ? D.mSel : ms[11], st = monthStats(sel);
-    const monthHtml = `<h2>Monthly summary</h2><div class="card"><label class="f">Month<select id="mSel">${ms.slice().reverse().map(m => `<option value="${m}" ${m === sel ? "selected" : ""}>${monthName(m)}</option>`).join("")}</select></label>
+    return `${backTo("more", "More")}<h2>Monthly summary</h2><div class="card"><label class="f">Month<select id="mSel">${ms.slice().reverse().map(m => `<option value="${m}" ${m === sel ? "selected" : ""}>${monthName(m)}</option>`).join("")}</select></label>
       <div class="facts"><div><b>${st.visits}</b><span>check-ins</span></div><div><b>${st.parks}</b><span>parks visited</span></div><div><b>${st.checks}</b><span>safety checks${st.fails ? " (" + st.fails + " failed)" : ""}</span></div><div><b>${st.found}</b><span>issues found</span></div><div><b>${st.fixed}</b><span>issues fixed</span></div><div><b>${openIssues().length}</b><span>open now</span></div></div>
       ${monthChart(sel)}<div class="note">Kept on this phone for 13 months, even after sync clears the files.</div></div>
       <h2>Report for your supervisor</h2><div class="card"><label class="f">Covering<select id="rPer">${[["today", "Today"], ["week", "Last 7 days"], ["month", "This month"], ["last", "Last month"]].map(x => `<option value="${x[0]}" ${(D.rPer || "today") === x[0] ? "selected" : ""}>${x[1]}</option>`).join("")}</select></label>
       <button class="btn pri full" style="margin-top:10px" data-a="pdfShare">${ic("send")}Email PDF report</button><button class="btn ghost full" style="margin-top:8px" data-a="pdfSave">Save PDF to phone</button>
       <div class="note">Opens your phone's share menu: pick Gmail or Outlook and your supervisor. The PDF has the summary, issues with before and after photos, failed safety checks, check-ins and pool readings.</div></div>`;
+  },
+  files() {
     setTimeout(async () => { const st = await photoStats(), el = $("phStat"); if (el) el.textContent = st.n ? `${st.n} photo${st.n === 1 ? "" : "s"}, ${kb(st.bytes)}` : "No photos yet"; }, 0);
-    return `${supBanner()}${monthHtml}${toolsCard()}<h2>Files</h2><div class="list">${PARK_FILES.map(f => fileRow(f[0], f[1])).join("")}
+    return `${backTo("more", "More")}${backupCard()}<h3>Files</h3><div class="list">${PARK_FILES.map(f => fileRow(f[0], f[1])).join("")}
     <div class="item"><div class="t"><div class="n">Issue photos.zip</div><div class="s" id="phStat">…</div></div><button class="btn ghost" style="min-height:44px" data-a="zipSave">Save</button><button class="btn ghost" style="min-height:44px" data-a="zipShare">Share</button></div></div>
-    <div class="note">CSV columns match the T-Deck's /parks files and the tracker sheet. In Issues.csv the Photo column names each picture in the zip.</div>
-    <h3>Settings</h3><div class="card"><label class="f">Your name (for ParkUniverse)<input id="sName" value="${esc(D.name)}" autocomplete="name"></label>
-    <div class="pf"><div><b>Auto check-in</b><div class="small muted">Check in and out by GPS without asking (after 45 s near a park).</div></div><div class="seg"><button data-a="autoOff" class="${D.auto ? "" : "on"}">Ask</button><button data-a="autoOn" class="${D.auto ? "on" : ""}">Auto</button></div></div>
-    <div class="pf"><div><b>Clear after sync</b><div class="small muted">Delete check-ins, issues (with photos) and safety checks from this phone once ParkUniverse has them. Anything not sent stays.</div></div><div class="seg"><button data-a="clrOn" class="${D.keepAfterSync ? "" : "on"}">On</button><button data-a="clrOff" class="${D.keepAfterSync ? "on" : ""}">Off</button></div></div>
-    <div class="pf"><div><b>Photo stamp</b><div class="small muted">Print the date, time, park, issue and GPS along the bottom of new issue photos, like Park Universe does.</div></div><div class="seg"><button data-a="stOn" class="${D.stampOff ? "" : "on"}">On</button><button data-a="stOff" class="${D.stampOff ? "on" : ""}">Off</button></div></div>
-    <div class="two">${fld("odPark", "Park overdue after (days)", String(odPark()), "numeric")}${fld("odPool", "Open pool overdue after (days)", String(D.odPool), "numeric")}</div>
-    <div class="pf"><div><b>Keep screen on while checked in</b><div class="small muted">The screen stays on (dimmed by your phone as usual) until you check out, so GPS keeps working and check-out is on time. Uses more battery.</div></div><div class="seg"><button data-a="koOn" class="${D.keepOn ? "on" : ""}">On</button><button data-a="koOff" class="${D.keepOn ? "" : "on"}">Off</button></div></div>
-    <div class="card" style="background:var(--card2)"><b>When the screen turns off</b><div class="small muted" style="margin-top:4px">Your phone pauses GPS for web apps while the screen is off or the app is in the background, so it can't notice you arriving or leaving then. As soon as you turn the screen back on, the app gets a fresh fix and asks right away, with no 20-second wait. If the screen was off when you arrived, the prompt offers the time the screen went off as your arrival time. To track without opening the phone, turn on "Keep screen on" above.</div></div>
-    <div class="pf"><div><b>Overdue alert</b><div class="small muted">Once a day, when you open the app, a phone notification lists overdue parks and pools.</div></div><div class="seg"><button data-a="ntOn" class="${D.notify ? "on" : ""}">On</button><button data-a="ntOff" class="${D.notify ? "" : "on"}">Off</button></div></div></div>
-    ${puCard()}${backupCard()}`;
+    <div class="note">CSV columns match the T-Deck's /parks files and the tracker sheet. In Issues.csv the Photo column names each picture in the zip.</div>`;
+  },
+  settings() {
+    return `${backTo("more", "More")}<h2>Settings</h2><div class="card"><label class="f" style="margin-top:0">Your name (for ParkUniverse)<input id="sName" value="${esc(D.name)}" autocomplete="name"></label></div>
+    <h3>Check-in</h3><div class="card">
+    <div class="pf"><div><b>Auto check-in</b><div class="small muted">Check in and out by GPS without asking.</div></div><div class="seg"><button data-a="autoOff" class="${D.auto ? "" : "on"}">Ask</button><button data-a="autoOn" class="${D.auto ? "on" : ""}">Auto</button></div></div>
+    <div class="pf"><div><b>Keep screen on</b><div class="small muted">While checked in, so GPS keeps working. Uses more battery.</div></div>${onOff("koOn", "koOff", D.keepOn)}</div>
+    <details class="fold"><summary>What happens when the screen turns off?</summary><div class="small muted">Your phone pauses GPS for web apps while the screen is off or the app is in the background, so it can't notice you arriving or leaving then. As soon as you turn the screen back on, the app gets a fresh fix and asks right away, with no 20-second wait. If the screen was off when you arrived, the prompt offers the time the screen went off as your arrival time. To track without opening the phone, turn on "Keep screen on" above. Auto check-in waits for 45 seconds near a park.</div></details></div>
+    <h3>Overdue alerts</h3><div class="card"><div class="two">${fld("odPark", "Parks (days)", String(odPark()), "numeric")}${fld("odPool", "Open pools (days)", String(D.odPool), "numeric")}</div>
+    <div class="pf"><div><b>Daily alert</b><div class="small muted">A phone notification once a day, when you open the app.</div></div>${onOff("ntOn", "ntOff", D.notify)}</div></div>
+    <h3>Photos</h3><div class="card"><div class="pf"><div><b>Photo stamp</b><div class="small muted">Print the date, time, park, issue and GPS on new issue photos.</div></div>${onOff("stOn", "stOff", !D.stampOff)}</div></div>
+    <div class="list">${syncRow()}</div>`;
   },
   board() {
     const h = D.pool.hold;
@@ -1591,7 +1650,7 @@ const V = {
     return `<h2>Today's report</h2><button class="btn pri full" data-a="shareRep">${ic("send")}Share report</button><button class="btn ghost full" style="margin-top:8px" data-a="copyRep">Copy report</button><div class="note">Share opens your phone's share menu: pick Messages, Gmail, WhatsApp or any app, then pick who gets it. It arrives as plain text they can read right in the message.</div><pre class="rep" id="rep">${esc(txt)}</pre>`;
   },
   pmore() {
-    return `${supBanner()}${toolsCard(1)}<h2>Files</h2><div class="list">${POOL_FILES.map(f => fileRow(f[0], f[1])).join("")}</div><div class="note">Same columns as the T-Deck's /pools files (PoolCommand's columns for readings).</div>
+    return `${supBanner()}${toolsCard()}<h2>Files</h2><div class="list">${POOL_FILES.map(f => fileRow(f[0], f[1])).join("")}</div><div class="note">Same columns as the T-Deck's /pools files (PoolCommand's columns for readings).</div>
     <h3>Settings</h3><div class="card">
     <label class="f">Initials<input id="st_initials" value="${esc(S().initials)}" maxlength="6"></label>
     <div class="two"><label class="f">Free Cl low<input id="st_fcLo" inputmode="decimal" value="${fv(S().fcLo)}"></label><label class="f">Free Cl high<input id="st_fcHi" inputmode="decimal" value="${fv(S().fcHi)}"></label>
@@ -1683,6 +1742,12 @@ const SH = {
     <button class="btn full${this.ok ? " pri" : ""}" style="margin-top:10px" data-a="tmOk" aria-pressed="${this.ok}">${this.ok ? "☑ They said it's OK to share" : "☐ They said it's OK to share"}</button>
     <div class="small" id="fErr" style="color:var(--red);min-height:1.2em"></div>
     <button class="btn pri full" style="margin-top:6px" data-a="tmSave">${ic("send")}Save testimonial</button><div class="note">Goes to the Impact report's testimonials for the director's slides on the next sync. Ask first, every time.</div>`; }}; },
+  issOne(id) { return {title: "Issue", html: () => { const x = D.park.open.find(o => o.id === id); return x ? issueCard(x) : `<div class="note">This issue is no longer on the phone.</div>`; }}; },
+  entry(e) { return {title: e.r[2], ent: e, html: () => { const r = e.r, note = e.k === "issues" ? r[7] : e.k === "checkins" ? r[5] : r[9], ph = e.k === "issues" ? photoNames(r) : [];
+    if (!D.rows[e.k].includes(r)) return `<div class="note">This record was sent and cleared from the phone.</div>`;
+    return `<div class="card"><b>${esc(entWhat(e))}</b><div class="small muted">${esc(r[0])}${e.k === "issues" ? " " + esc(r[1]) : ""}</div>${note ? `<div class="small" style="margin-top:6px">${esc(note)}</div>` : ""}</div>
+    ${ph.length ? `<div class="thumbs" style="justify-content:center">${ph.map(n => `<button class="thumb" data-view="${esc(n)}"><img data-ph="${esc(n)}" alt="Issue photo"></button>`).join("")}</div>` : ""}
+    <button class="btn ghost full" style="margin-top:14px" data-a="entDel">Delete</button>`; }}; },
   photo(n) { return {title: "Photo", html: () => `<img class="photo-full" data-ph="${esc(n)}" alt="Issue photo"><div class="note">${esc(n)}</div><div class="grid" data-n="${esc(n)}"><button class="btn" data-a="phSave">Save</button><button class="btn" data-a="phShare">Share</button></div>`}; },
   issue() { const ci = D.park.cur ? D.park.cur.i : -1; return {title: "Report issue", photos: [], pick: 0, star: false, zone: zoneOfNote((D.park.cur || {}).note) || zoneHere(ci), zones: zonesAt(ci), html() { return `${this.zones.length ? `<div class="small muted">Zone</div><div class="chips" style="justify-content:center">${["", ...this.zones].map(z => `<button data-a="zoneP" data-z="${esc(z)}" class="${(this.zone || "") === z ? "on" : ""}">${z ? esc(z) : "Whole park"}</button>`).join("")}</div>` : ""}<div class="list">${ISSUES.map((x, k) => `<label class="item"><input type="radio" name="iss" value="${k}" ${k === this.pick ? "checked" : ""} style="width:22px;height:22px">${esc(x)}</label>`).join("")}</div><div id="sopBox">${issueHelp(ISSUES[this.pick], ci)}</div><label class="f">Note (optional)<textarea id="iNote">${esc(this.note || "")}</textarea></label>${micBtn("iNote")}
     <h3>Photos${this.photos.length ? " (" + this.photos.length + ")" : ""}</h3>
@@ -1839,10 +1904,9 @@ const A = {
   saveSet() { const s = S(); s.initials = val("st_initials").trim(); for (const k of ["fcLo", "fcHi", "phLo", "phHi", "ccMax", "testHrs", "holdMin", "clPct", "acidPct"]) { const v = num(val("st_" + k)); if (!isNaN(v) && v > 0) s[k] = v; } s.clType = val("st_clType"); save(); toast("Settings saved"); render(); }
 };
 // ---------- Views, sheets and actions for 1-7 ----------
-function toolsCard(pools) {
+function toolsCard() {
   const l = supLow().length;
-  return `<h2>Tools</h2><div class="grid"><button class="btn" data-go="time">${ic("cal")}Time sheet</button><button class="btn" data-go="supplies">${ic("box")}Supplies${l ? ` (${l} low)` : ""}</button>
-    ${pools ? "" : `<button class="btn" data-go="equip">${ic("gauge")}Equipment${eqDue().length ? ` (${eqDue().length} due)` : ""}</button><button class="btn" data-go="nap">${ic("pin")}No-park reports${napLeft().length ? ` (${napLeft().length})` : ""}</button><button class="btn" data-a="qrPdf" style="grid-column:1/-1">${ic("qr")}Print park QR codes</button>`}</div>`;
+  return `<h2>Tools</h2><div class="grid"><button class="btn" data-go="time">${ic("cal")}Time sheet</button><button class="btn" data-go="supplies">${ic("box")}Supplies${l ? ` (${l} low)` : ""}</button></div>`;
 }
 Object.assign(V, {
   supplies() {
@@ -1874,6 +1938,15 @@ Object.assign(SH, {
 });
 const idOf = e => (e.target.closest("[data-id]") || {dataset: {}}).dataset.id;
 Object.assign(A, {
+  recTab(e) { recTab = e.target.closest("[data-t]").dataset.t; window.scrollTo(0, 0); render(); },
+  stopsAll() { allStops = !allStops; render(); }, histMore() { histN += 40; render(); },
+  issOpen(e) { open(SH.issOne(idOf(e))); },
+  entOpen(e) { const x = histRows[+e.target.closest("[data-n]").dataset.n]; if (x) open(SH.entry(x)); },
+  entDel(e) { const b = e.target.closest("button"), {k, r} = sheet.ent, j = D.rows[k].indexOf(r);
+    if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = "Sure? Tap again to delete"; return; }
+    if (j < 0) return close();
+    if (k === "issues") { D.park.iq = (D.park.iq || []).filter(q => !(q.us === r[0] && q.clock === r[1] && q.site === r[2] && q.issue === r[3] && q.note === r[7])); photoNames(r).forEach(n => PH.del(n).catch(() => {})); }
+    D.rows[k].splice(j, 1); save(); close(); toast("Deleted"); render(); },
   scan() { open(SH.scan()); scanStart(); },
   async qrPdf(e) { const b = e.target.closest("button"); b.disabled = true; try { await saveFile("Park QR codes.pdf", await qrSheetPdf(), "application/pdf"); } catch (x) { toast("Couldn't make the QR sheet: " + x.message, true); } b.disabled = false; },
   async wrapShare() { const t = wrapText(wrapUp(), stamp().us); try { if (navigator.share) { await navigator.share({title: "Daily wrap-up " + stamp().us, text: t}); return; } } catch (e) { if (e.name === "AbortError") return; } copyText(t); },
@@ -1901,7 +1974,7 @@ Object.assign(V, {
     <div class="note">Service dates come from each equipment note's Service log in the vault. "Serviced" saves today's date here, and sync adds the line to the vault's log.${P.at ? " Vault data from " + ago(P.at) + "." : ""}</div>
     <div class="list">${L.map(e => `<div class="item"><div class="t"><div class="n">${esc(e.t)}</div><div class="s">${esc(e.desc)}${e.every ? " · every " + e.every + " days" : ""} · ${e.last ? "last " + esc(nice(e.last)) + (e.next ? ", next " + esc(nice(e.next)) : "") : "no service logged yet"}</div></div>${e.left != null ? `<span class="pill ${e.left < 0 ? "bad" : e.left <= 14 ? "warn" : "ok"}">${e.left < 0 ? Math.abs(e.left) + " d late" : e.left + " d"}</span>` : ""}<button class="btn ghost" style="min-height:44px" data-a="eqSvc" data-t="${esc(e.t)}">${ic("check")}Serviced</button></div>`).join("") || `<div class="empty">Sync with ParkUniverse to get the equipment list from the vault.</div>`}</div>`; },
   nap() { const L = napLeft(), opts = SITES.map((s, i) => [i, s.name]).sort((a, b) => a[1].localeCompare(b[1]));
-    return `<button class="btn ghost" data-go="recent" style="min-height:44px">‹ Recent</button><h2>Reports that need a park (${L.length})</h2>
+    return `${backTo("more", "More")}<h2>Reports that need a park (${L.length})</h2>
     <div class="note">These Park Universe reports have no park or pool, so they don't show on any place page. Pick the park; sync saves it on the report (only if nobody has placed it first). Guesses come from the report's title.</div>
     <div class="list">${L.slice(0, 60).map(r => `<div class="item" style="flex-wrap:wrap"><div class="t"><div class="n">${esc(r.t)}</div><div class="s">${esc(nice(r.d))}${r.cat ? " · " + esc(r.cat) : ""}${r.g >= 0 ? " · guess: " + esc(SITES[r.g].name) : ""}</div></div>
       <div class="grid" style="width:100%">${r.g >= 0 ? `<button class="btn pri" data-a="napPick" data-id="${esc(r.id)}" data-i="${r.g}">${ic("check")}${esc(SITES[r.g].name)}</button>` : ""}<label class="f" style="margin:0"><select data-nap="${esc(r.id)}" aria-label="Pick the park for ${esc(r.t)}"><option value="">${r.g >= 0 ? "Somewhere else…" : "Pick the park…"}</option>${opts.map(o => `<option value="${o[0]}">${esc(o[1])}</option>`).join("")}</select></label><button class="btn ghost" data-a="napSkip" data-id="${esc(r.id)}">Skip</button></div></div>`).join("") || `<div class="empty">Every report has a park. Nice work.</div>`}</div>
@@ -1961,7 +2034,7 @@ function issueHelp(issue, ci) { const s = sopFor(issue, ci), r = repeatFor(issue
   return (r ? repeatHtml(r, true) : "") + (s ? `<details class="card" style="text-align:left"><summary style="min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-weight:600"><span style="display:inline-flex;width:22px;height:22px">${ic("file")}</span>How to fix: ${esc(s.t)}</summary>${sopHtml(s).replace(/^<div class="card"[^>]*><b>[^<]*<\/b>/, "<div>")}</details>` : ""); }
 document.addEventListener("click", e => {
   const mb = e.target.closest("[data-mic]"); if (mb) return micGo(mb);
-  const t = e.target.closest("[data-fix],[data-rmph],[data-view],[data-a],[data-go],[data-site],[data-f],[data-pool],[data-del],[data-dl],[data-sh],[data-pf],[data-st],[data-tk],[data-inc-start]"); if (!t) return;
+  const t = e.target.closest("[data-fix],[data-rmph],[data-view],[data-a],[data-go],[data-site],[data-f],[data-pool],[data-dl],[data-sh],[data-pf],[data-st],[data-tk],[data-inc-start]"); if (!t) return;
   const d = t.dataset;
   if (d.rmph) { sheet.note = val("iNote"); sheet.pick = +(document.querySelector("input[name=iss]:checked") || {value: 0}).value; const p = sheet.photos.splice(+d.rmph, 1)[0]; if (p) URL.revokeObjectURL(p.url); return drawSheet(); }
   if (d.fix) return open(SH.fix(d.fix));
@@ -1971,7 +2044,6 @@ document.addEventListener("click", e => {
   if (d.site) return open(SH.site(+d.site));
   if (d.f) { if (d.f === "route") return go("route"); filt = d.f; return render(); }
   if (d.pool) { curPool = +d.pool; return go("pool"); }
-  if (d.del) { if (!t.dataset.armed) { t.dataset.armed = 1; t.textContent = "Sure?"; return; } const [k, j] = d.del.split(":"); if (k === "issues") { const r = D.rows[k][+j]; D.park.iq = (D.park.iq || []).filter(q => !(q.us === r[0] && q.clock === r[1] && q.site === r[2] && q.issue === r[3] && q.note === r[7])); } if (k === "issues") photoNames(D.rows[k][+j]).forEach(n => PH.del(n).catch(() => {})); D.rows[k].splice(+j, 1); save(); toast("Deleted"); return render(); }
   if (d.dl) { const [k, n] = d.dl.split("|"); return saveFile(n, csvOf(k)); }
   if (d.sh) { const [k, n] = d.sh.split("|"); return shareFile(n, csvOf(k)); }
   if (d.pf) { const [k, v] = d.pf.split(":"); sheet.ans[+k] = +v; return drawSheet(); }
