@@ -163,6 +163,13 @@ header h1{flex:1 0 auto}
 .find .btn{padding:0;min-height:50px}
 #lst .item{min-height:0;padding:10px 14px;row-gap:3px;column-gap:9px}
 #lst .pill{padding:2px 9px}#lst .dist{min-width:0}
+/* v2.8.1: nothing slides sideways, and pages use the full width of the screen */
+html{overflow-x:clip}body{touch-action:pan-y pinch-zoom}
+main{padding-left:8px;padding-right:8px}header{padding-left:10px;padding-right:10px}
+.chips{flex-wrap:wrap;overflow:visible}
+.chips.six{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 0 6px}
+.chips.six button{padding:7px 4px;min-height:44px}
+.seg.wide button{padding:8px 4px}
 details.fold{border-top:1px solid var(--line);margin-top:10px}
 details.fold summary{min-height:48px;display:flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer}
 </style>
@@ -1507,6 +1514,8 @@ function recHistory() {
     h += `<button class="mrow" data-a="entOpen" data-n="${n}">${ic(e.k === "checkins" ? "pin" : e.k === "issues" ? "warn" : "shield")}<span><span class="n">${esc(r[2])}</span><span class="s">${esc(entWhat(e))}</span></span><span class="go" aria-hidden="true">›</span></button>`; });
   return h ? `${h}</div>${all.length > histN ? `<button class="btn ghost full" data-a="histMore">Show more (${all.length - histN} left)</button>` : ""}` : `<div class="empty">Nothing waiting on this phone. Synced records are in ParkUniverse.</div>`;
 }
+// The four ways to list today's stops: equal widths, so they always fit across the screen
+function routeSeg(cur) { return `<div class="seg wide">${[D.park.plan && ["plan", "routePlan", "Plan"], VP().route && ["vault", "routeVault", "Vault"], ["od", "routeOd", "Overdue"], ["all", "routeAll", "Unvisited"]].filter(Boolean).map(x => `<button data-a="${x[1]}" class="${x[0] === cur ? "on" : ""}" aria-pressed="${x[0] === cur}">${x[2]}</button>`).join("")}</div>`; }
 const V = {
   list() {
     const lv = lastVisits(), ql = q.trim().toLowerCase();
@@ -1525,8 +1534,8 @@ const V = {
     }).join("");
     const over = SITES.filter(s => { const d = daysSince(lv, s.name); return d < 0 || d > odPark(); }).length, op = overdueParks().length;
     return `${visitCard()}${planCard()}${vaultBanners()}${op && !D.park.cur && !D.park.plan ? `<div class="card banner"><b>${op} park${op === 1 ? "" : "s"} overdue</b><div class="small muted">Not visited in ${odPark()} days.</div><div class="grid"><button class="btn" data-f="overdue">Show them</button><button class="btn pri" data-go="route">${ic("pin")}Plan route</button></div></div>` : ""}<div class="find"><input class="search" id="q" type="search" placeholder="Search ${SITES.length} parks and pools" value="${esc(q)}" autocomplete="off"><button class="btn" data-a="scan" aria-label="Scan park QR to check in">${ic("qr")}</button></div>
-    <div class="chips">${[["all", "All"], ["parks", "Parks"], ["pools", "Pools"], ["overdue", `Overdue (${over})`], ["play", "Playgrounds"], ["route", D.park.plan ? "Today's plan" : "Today's route"]].map(c => `<button data-f="${c[0]}" class="${filt === c[0] ? "on" : ""}">${c[1]}</button>`).join("")}</div>
-    <div class="note">${pos ? "Nearest first." : "Turn on location to sort nearest first and get check-in prompts."} Red = not visited in ${odPark()} days.</div>
+    <div class="chips six">${[["all", "All"], ["parks", "Parks"], ["pools", "Pools"], ["overdue", `Overdue (${over})`], ["play", "Playgrounds"], ["route", D.park.plan ? "Today's plan" : "Today's route"]].map(c => `<button data-f="${c[0]}" class="${filt === c[0] ? "on" : ""}">${c[1]}</button>`).join("")}</div>
+    ${pos ? "" : `<div class="note">Turn on location to sort nearest first and get check-in prompts.</div>`}
     <div class="list" id="lst">${rows || `<div class="empty">No match.</div>`}</div>`;
   },
   storm() {
@@ -1546,7 +1555,7 @@ const V = {
     if (D.park.plan && D.routePlan !== false) return V.plan();
     const st = routeStops(), tot = st.reduce((a, x) => a + Math.max(0, x.leg), 0), link = routeLink(st);
     return `<button class="btn ghost" data-go="list" style="min-height:44px">‹ Parks</button><h2>Today's route</h2>
-    <div class="seg" style="margin:0 auto 8px;width:max-content">${D.park.plan ? `<button data-a="routePlan">Plan</button>` : ""}${VP().route ? `<button data-a="routeVault">Vault</button>` : ""}<button data-a="routeOd" class="${D.routeAll ? "" : "on"}">Overdue parks</button><button data-a="routeAll" class="${D.routeAll ? "on" : ""}">All not visited today</button></div>
+    ${routeSeg(D.routeAll ? "all" : "od")}
     <div class="note">${st.length ? `${st.length} stop${st.length === 1 ? "" : "s"}${pos ? ", about " + fmtDist(tot) + " of driving between them. Nearest first, then the nearest from there." : ". Turn on location to order them by distance; for now they're in route-number order."}` : "Nothing to visit."}</div>
     ${link ? `<a class="btn pri full" style="text-decoration:none" href="${link}" target="_blank" rel="noopener">${ic("pin")}Start in Google Maps${st.length > 10 ? " (first 10 stops)" : ""}</a>` : ""}
     <div class="list">${st.map((x, n) => `<button class="item" data-site="${x.i}"><div class="t"><div class="n">${n + 1}. ${esc(SITES[x.i].name)}</div><div class="s">${esc(SITES[x.i].type)}${SITES[x.i].route ? " · route " + SITES[x.i].route : ""}</div></div>${x.leg >= 0 ? `<div class="dist">+${fmtDist(x.leg)}</div>` : ""}</button>`).join("") || `<div class="empty">Every park has been visited.</div>`}</div>`;
@@ -1555,7 +1564,7 @@ const V = {
     const st = planStops(), left = st.filter(x => !x.today), tot = left.reduce((a, x) => a + Math.max(0, x.leg), 0), link = routeLink(left.map(x => ({i: x.i}))), n = +D.planN || 8, next = left[0];
     const all = planList().slice(0, 12), P = D.park.plan;
     return `<button class="btn ghost" data-go="list" style="min-height:44px">‹ Parks</button><h2>Today's plan · ${st.length - left.length} of ${st.length} done</h2>
-    <div class="seg" style="margin:0 auto 8px;width:max-content"><button class="on">Plan</button>${VP().route ? `<button data-a="routeVault">Vault</button>` : ""}<button data-a="routeOd">Overdue parks</button><button data-a="routeAll">All not visited today</button></div>
+    ${routeSeg("plan")}
     <div class="chips" style="justify-content:center">${[5, 8, 12].map(k => `<button data-a="planN" data-n="${k}" class="${k === n ? "on" : ""}">${k} stops</button>`).join("")}</div>
     <div class="note">Same score as Park Universe's Today's plan: open tasks and reports, items needing work, days since the crew was there, and park-sign visits compared with crew time. Check-ins tick stops off. ${P ? "Data from the sync " + ago(P.at) + "." : ""}${pos ? "" : " Turn on location to start the route from where you are."}</div>
     ${link ? `<a class="btn pri full" style="text-decoration:none" href="${link}" target="_blank" rel="noopener">${ic("pin")}Directions in Google Maps${left.length > 10 ? " (first 10 stops)" : ""}</a>${pos && tot ? `<div class="note">About ${fmtDist(tot * 1.3)} of driving for the stops left.</div>` : ""}` : ""}
@@ -1983,7 +1992,7 @@ Object.assign(V, {
     if (!R) { D.routeVault = false; return V.route(); }
     const link = left.filter(x => x.i >= 0 && spotOf("park", x.i)).length ? routeLink(left.filter(x => x.i >= 0 && spotOf("park", x.i))) : "";
     return `<button class="btn ghost" data-go="list" style="min-height:44px">‹ Parks</button><h2>Vault route · ${st.length - left.length} of ${st.length} done</h2>
-    <div class="seg" style="margin:0 auto 8px;width:max-content">${D.park.plan ? `<button data-a="routePlan">Plan</button>` : ""}<button class="on">Vault</button><button data-a="routeOd">Overdue parks</button></div>
+    ${routeSeg("vault")}
     <div class="note">${esc(R.head || "Today's route board from the vault.")} Stops stay in the vault's order; check-ins tick them off.</div>
     ${link ? `<a class="btn pri full" style="text-decoration:none" href="${link}" target="_blank" rel="noopener">${ic("pin")}Directions for the stops left${left.length > 10 ? " (first 10)" : ""}</a>` : ""}${R.maps ? `<a class="btn ghost full" style="margin-top:8px;text-decoration:none" href="${esc(R.maps)}" target="_blank" rel="noopener">Whole route from ${esc(R.start || "the yard")}</a>` : ""}
     <div class="list">${st.map((x, k) => x.i >= 0 ? `<button class="item" data-site="${x.i}"><div class="t"><div class="n">${x.done ? "✓ " : k + 1 + ". "}${esc(SITES[x.i].name)}</div><div class="s">${esc(x.why)}</div></div><div class="dist">${fmtDist(dTo("park", x.i))}</div></button>` : `<div class="item"><div class="t"><div class="n">${k + 1}. ${esc(x.p)}</div><div class="s">${esc(x.why)} · not on this phone's park list</div></div></div>`).join("")}</div>`; }
