@@ -140,6 +140,8 @@ header{gap:6px}
 header h1{flex:1 0 auto}
 .seg button{font-size:16px;padding:8px 12px}
 .gps{padding:6px 2px}
+.tomap{color:var(--ink);background:var(--card2);text-decoration:none;font-weight:700;font-size:16px;border-radius:999px;padding:9px 12px;white-space:nowrap}.tomap[hidden]{display:none}
+.inpu header h1{font-size:18px;flex:1 1 auto;min-width:0}@media (max-width:379px){.inpu #gpsTxt{display:none}}
 .item .n{white-space:normal}
 .pool{text-align:center;align-items:center}
 .banner{border:1px solid var(--yel)}
@@ -174,6 +176,7 @@ main{padding-left:8px;padding-right:8px}header{padding-left:10px;padding-right:1
 </head>
 <body>
 <header>
+  <a class="tomap" id="toMap" href="../index.html" aria-label="Back to the Park Universe map" hidden>‹ Map</a>
   <h1 id="ttl">Park Check</h1>
   <button class="gps" id="gpsBtn" aria-label="GPS status"><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS</span></button>
   <div class="seg" role="tablist"><button id="mParks" class="on">Parks</button><button id="mPools">Pools</button></div>
@@ -221,6 +224,22 @@ const INC = [{n: "Formed stool", ppm: 2, sec: 25 * 60}, {n: "Diarrheal", ppm: 20
 const DOSES = ["Raise free chlorine", "Shock (breakpoint)", "Raise alkalinity", "Lower alkalinity", "Raise calcium"];
 const PUT = {"types":{"bench":"Bench","trash":"Trash can","dog":"Dog station","grill":"BBQ grill","bathroom":"Bathroom","firepit":"Fire pit","fountain":"Fountain","light":"Light","mailbox":"Mailbox","newspaper":"Newspaper box","table":"Picnic table","playground":"Playground","field":"Athletic field","sign":"Park sign","structure":"Structure","flowerpot":"Flower pot","bikerack":"Bike rack","goal":"Goal or hoop","fence":"Fence or gate","other":"Other","tree":"Tree","stump":"Stump","site":"Planting site","head":"Sprinkler head","backflow":"Backflow device","timer":"Timer clock","valve":"Zone valve","coupler":"Quick coupler","meter":"Water meter (MXU)","hosebib":"Hose bib","base":"Bases","bcage":"Portable cage","paint":"Field paint","chalk":"Chalk","dragscreen":"Drag screen","spikedrag":"Spike drag","rack":"Rack","tamper":"Tamper","paintmachine":"Paint machine","gear":"Other field gear","ramp":"Handicap ramp","smailbox":"Mailbox","entrance":"Entrance gate","exitgate":"Exit gate","steps":"Steps / stairs","icemelt":"Ice melt spot","shovel":"Other shovel spot","depth":"Snow depth"},"layers":{"assets":["Assets",["Good","Fair","Needs repair","Out of service"]],"trees":["Trees",["Good","Fair","Poor","Dead"]],"irrigation":["Irrigation",["Working","Needs repair","Leaking","Off"]],"fields":["Fields",["Good","Worn","Needs replacing","Missing"]],"snow":["Snow",["Active","Seasonal","Needs review","Retired"]]}};
 const PU_URL = "https://obfembzzqikqufuyniuc.supabase.co", PU_KEY = "sb_publishable_0V-jBlBehb8fOwx-W_A6pg_lejmjqxs";
+
+// ---------- Inside Park Universe (v2.9) ----------
+// Park Universe carries a copy of this app at …/parkpoolcheck/ and opens it as its Park Check page. Same web address, so it can use
+// the sign-in Park Universe already has ("pu-auth", kept by supabase-js). That sign-in stays Park Universe's: a refresh is written back there.
+const IN_PU = /\/parkpoolcheck\/(index\.html)?$/.test(location.pathname), PU_START = "pu-crew-mode";
+const HOME_URL = "https://bombarules.github.io/PhoneParkPoolCheck/";   // the public link, for printed QR codes
+function puShared() { if (!IN_PU) return null; try { const s = JSON.parse(localStorage.getItem("pu-auth") || "null"); return s && s.access_token && s.refresh_token ? s : null; } catch (e) { return null; } }
+async function puSharedToken() {
+  let s = puShared(); if (!s) throw new Error("Sign-in expired");
+  if ((s.expires_at || 0) * 1000 > Date.now() + 6e4) return {code: 200, j: {access_token: s.access_token, user: s.user}};
+  const r = await puReq("POST", "/auth/v1/token?grant_type=refresh_token", {refresh_token: s.refresh_token});
+  if (r.code === 200 && r.j && r.j.access_token) { const n = Object.assign({}, s, r.j); n.expires_at = r.j.expires_at || Math.floor(Date.now() / 1000) + (r.j.expires_in || 3600); try { localStorage.setItem("pu-auth", JSON.stringify(n)); } catch (e) {} }
+  return r;
+}
+const puCan = () => !!(D.puAuth || puShared());
+const puSyncNow = () => puShared() ? puSync("", "", "", true) : puSync(D.puAuth.email, "", D.puAuth.refresh);
 
 // ---------- Saved state (this phone's storage) ----------
 const KEY = "ppc-phone-1";
@@ -517,6 +536,7 @@ function fillThumbs(root = document) { root.querySelectorAll("img[data-ph]:not([
 async function photoStats() { try { const a = await PH.all(); return {n: a.length, bytes: a.reduce((x, r) => x + r.blob.size, 0)}; } catch (e) { return {n: 0, bytes: 0}; } }
 
 async function saveFile(name, text, type = "text/csv") {
+  if (window.AndroidApp && AndroidApp.saveBase64) { AndroidApp.saveBase64(name, type, await b64(text instanceof Blob ? text : new Blob([text], {type}))); return; }   // Park Universe's Android app: its own save screen
   if (dl) { try { await dl.save({filename: name, data: text instanceof Blob ? new Uint8Array(await text.arrayBuffer()) : text}); return; } catch (e) { toast("Not saved", true); return; } }
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
@@ -560,10 +580,10 @@ async function puRetryHeld(token, force) { const H0 = D.park.held || {}; let ok 
 const heldN = () => Object.keys(D.park.held || {}).length;
 const fixSlug = n => { let o = "", dash = false; for (const c of n) { if (/[A-Za-z0-9]/.test(c)) { if (dash) o += "-"; dash = false; o += c.toLowerCase(); } else dash = true; } return dash ? o + "-" : o; };
 // Same as the T-Deck's Sync: send waiting check-ins, then get parks (renames, new parks and places, moved pins) and assets
-async function puSync(email, pass, refresh) {
-  const r = refresh ? await puReq("POST", "/auth/v1/token?grant_type=refresh_token", {refresh_token: refresh}) : await puReq("POST", "/auth/v1/token?grant_type=password", {email, password: pass});
-  const token = r.j && r.j.access_token; if (r.code !== 200 || !token) throw new Error(refresh ? "Sign-in expired" : "Sign-in failed: check email and password");
-  if (r.j.refresh_token && (refresh || D.stay !== false)) { D.puAuth = {email, refresh: r.j.refresh_token}; save(); }
+async function puSync(email, pass, refresh, shared) {
+  const r = shared ? await puSharedToken() : refresh ? await puReq("POST", "/auth/v1/token?grant_type=refresh_token", {refresh_token: refresh}) : await puReq("POST", "/auth/v1/token?grant_type=password", {email, password: pass});
+  const token = r.j && r.j.access_token; if (r.code !== 200 || !token) throw new Error(refresh || shared ? "Sign-in expired" : "Sign-in failed: check email and password");
+  if (!shared && r.j.refresh_token && (refresh || D.stay !== false)) { D.puAuth = {email, refresh: r.j.refresh_token}; save(); }
   let sent = 0, sendErr = "";
   let who = D.name || "phone";
   try { const pr = await puReq("GET", "/rest/v1/profiles?select=name&id=eq." + encodeURIComponent(r.j.user && r.j.user.id || ""), null, token); if (pr.code === 200 && pr.j && pr.j[0] && pr.j[0].name) who = pr.j[0].name; } catch (x) {}
@@ -962,6 +982,8 @@ async function puGetPlan(token) {
   out.reps = Object.values(by);
   const since = new Date(Date.now() - 60 * 864e5).toISOString(), win = Date.now() - 30 * 864e5, iv = {};
   for (let from = 0; from < 20000; from += 1000) { const r = await puReq("GET", "/rest/v1/items?select=park,i:props-%3E%3EinAt,o:props-%3E%3EoutAt&type=eq.checkin&deleted=eq.false&created_at=gte." + encodeURIComponent(since) + "&order=id&offset=" + from + "&limit=1000", null, token);
+    // Inside Park Universe "days since" counts the whole crew's check-ins, so a new phone doesn't start with every park at "never"
+    if (IN_PU && r.code === 200 && Array.isArray(r.j)) { const ls = D.park.lastSeen = D.park.lastSeen || {}; for (const c of r.j) { const k = +c.i > 0 ? siteByName(c.park || "") : -1; if (k < 0) continue; const n = SITES[k].name, iso = stamp(+c.i).iso; if (!ls[n] || iso > ls[n]) ls[n] = iso; } }
     if (r.code !== 200 || !Array.isArray(r.j)) break;
     for (const c of r.j) { const a = +c.i, b = +c.o || a; if (!c.park || !a) continue; const e = out.ck[c.park] = out.ck[c.park] || [0, 0]; e[0] = Math.max(e[0], b, a); if (a >= win) (iv[c.park] = iv[c.park] || []).push([a, Math.max(a, Math.min(b || a, a + 12 * 36e5))]); }
     if (r.j.length < 1000) break; }
@@ -1151,16 +1173,17 @@ function poolUnsent() { const S0 = D.pool.sent || {}; return ["readings", "log",
 function pendingN() { return D.park.queue.length + (D.park.plq || []).length + (D.park.eqq || []).length + (D.park.ntq || []).length + (D.park.iq || []).length + (D.park.cq || []).length + (D.park.fq || []).length + poolUnsent() + (D.sup ? D.sup.use.filter(u => !u[5]).length + (D.sup.dirty ? 1 : 0) : 0); }
 function netBar() {
   const n = pendingN();
-  if (navigator.onLine === false) return `<div class="card banner off"><b>Offline</b><div class="small muted">${n ? `${n} item${n === 1 ? "" : "s"} saved on this phone. ` : "Everything you do is saved on this phone. "}${D.puAuth ? "They'll send by themselves when you're back online." : "Sync with ParkUniverse when you're back online."}</div></div>`;
-  if (n && D.puAuth && D.autoSync !== false) return `<div class="small muted" style="margin:6px 0">${autoBusy ? "Sending to ParkUniverse…" : `${n} item${n === 1 ? "" : "s"} waiting; sending automatically.`}</div>`;
+  if (navigator.onLine === false) return `<div class="card banner off"><b>Offline</b><div class="small muted">${n ? `${n} item${n === 1 ? "" : "s"} saved on this phone. ` : "Everything you do is saved on this phone. "}${puCan() ? "They'll send by themselves when you're back online." : "Sync with ParkUniverse when you're back online."}</div></div>`;
+  if (n && puCan() && D.autoSync !== false) return `<div class="small muted" style="margin:6px 0">${autoBusy ? "Sending to ParkUniverse…" : `${n} item${n === 1 ? "" : "s"} waiting; sending automatically.`}</div>`;
   return "";
 }
 async function autoSync(force) {
-  if (autoBusy || !D.puAuth || D.autoSync === false || navigator.onLine === false || !pendingN()) return;
+  const stale = !!puShared() && Date.now() - (D.park.puLast || 0) > 36e5;   // inside Park Universe: also fetch the newest plan and tasks once an hour
+  if (autoBusy || !puCan() || D.autoSync === false || navigator.onLine === false || !(pendingN() || stale)) return;
   if (!force && Date.now() - autoLast < 9e4) return;
   autoBusy = true; autoLast = Date.now();
-  try { const m = await puSync(D.puAuth.email, "", D.puAuth.refresh); toast("Synced: " + m.split(". ")[0]); }
-  catch (x) { if (/Sign-in|session/i.test(x.message)) { D.puAuth = null; save(); toast("ParkUniverse sign-in expired: sync once with your password", true); } }
+  const quiet = !pendingN(); try { const m = await puSyncNow(); if (!quiet) toast("Synced: " + m.split(". ")[0]); }
+  catch (x) { if (/Sign-in|session/i.test(x.message)) { if (puShared()) toast("Sign-in expired: open the map and sign in again", true); else { D.puAuth = null; save(); toast("ParkUniverse sign-in expired: sync once with your password", true); } } }
   autoBusy = false; render();
 }
 window.addEventListener("online", () => { render(); autoSync(true); });
@@ -1219,7 +1242,7 @@ function micGo(btn) {
 // ---------- 4. QR codes: scan to check in ----------
 // Each park's code is this app's address with #in=<park>. Scanning it with the phone camera, or with Scan QR in the app, checks you in there.
 const appUrl = () => location.origin + location.pathname;
-const qrUrl = i => appUrl() + "#in=" + fixSlug(BUILT[i] ? BUILT[i].name : SITES[i].name);
+const qrUrl = i => (IN_PU ? HOME_URL : appUrl()) + "#in=" + fixSlug(BUILT[i] ? BUILT[i].name : SITES[i].name);
 function siteFromQr(text) { const m = /#in=([a-z0-9-]+)/i.exec(text || ""); if (!m) return -1; return SITES.findIndex((s, i) => fixSlug(BUILT[i] ? BUILT[i].name : s.name) === m[1].toLowerCase() || fixSlug(s.name) === m[1].toLowerCase()); }
 // Park Universe's park signs (report.html?p=Park&z=Zone): the crew can scan them to check in, at the zone too.
 const siteKey = (n, strip) => { let k = String(n || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim(); return strip ? k.replace(/ (pool|park)$/, "") : k; };
@@ -1242,7 +1265,7 @@ function loadLib(src, ok) { return ok() ? Promise.resolve() : new Promise((res, 
 let scanStream = null, scanOn = false;
 async function scanStart() {
   const v = $("scanV"); if (!v) return;
-  try { scanStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}, audio: false}); } catch (e) { $("scanMsg").textContent = "Allow the camera for this page to scan."; return; }
+  try { scanStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}, audio: false}); } catch (e) { $("scanMsg").innerHTML = `<label class="btn pri full" style="display:flex">Take a photo of the code<input type="file" id="scanPic" accept="image/*" capture="environment" hidden></label>`; v.style.display = "none"; return; }
   v.srcObject = scanStream; await v.play().catch(() => {}); scanOn = true;
   const bd = "BarcodeDetector" in window ? new BarcodeDetector({formats: ["qr_code"]}) : null;
   if (!bd) await loadLib("vendor/jsqr.js", () => !!window.jsQR).catch(() => {});
@@ -1253,6 +1276,11 @@ async function scanStart() {
     if (txt) { scanStop(); close(); qrText(txt); return; } setTimeout(tick, 250); };
   tick();
 }
+// No live camera here (such as inside Park Universe): read the code from one photo
+async function scanPic(f) { const m = $("scanMsg"); try { const im = await createImageBitmap(f), k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; const g = c.getContext("2d"); g.drawImage(im, 0, 0, c.width, c.height);
+    let txt = ""; if ("BarcodeDetector" in window) try { const q = await new BarcodeDetector({formats: ["qr_code"]}).detect(c); if (q[0]) txt = q[0].rawValue; } catch (e) {}
+    if (!txt) { await loadLib("vendor/jsqr.js", () => !!window.jsQR); const d = g.getImageData(0, 0, c.width, c.height), q = jsQR(d.data, c.width, c.height); if (q) txt = q.data; }
+    if (txt) { close(); qrText(txt); } else toast("No code found. Try again, closer and straight on.", true); } catch (e) { toast("Couldn't read that photo", true); } }
 function scanStop() { scanOn = false; if (scanStream) scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
 async function qrSheetPdf() {
   await loadLib("vendor/qrcode.js", () => !!window.qrcode);
@@ -1607,7 +1635,7 @@ const V = {
     return `${backTo("more", "More")}<h2>Settings</h2><div class="card"><label class="f" style="margin-top:0">Your name (for ParkUniverse)<input id="sName" value="${esc(D.name)}" autocomplete="name"></label></div>
     <h3>Check-in</h3><div class="card">
     <div class="pf"><div><b>Auto check-in</b></div><div class="seg"><button data-a="autoOff" class="${D.auto ? "" : "on"}">Ask</button><button data-a="autoOn" class="${D.auto ? "on" : ""}">Auto</button></div></div>
-    <div class="pf"><div><b>Keep screen on</b><div class="small muted">While checked in. Uses more battery.</div></div>${onOff("koOn", "koOff", D.keepOn)}</div></div>
+    ${IN_PU ? `<div class="pf"><div><b>Start on this page</b><div class="small muted">When Park Universe opens.</div></div>${onOff("startOn", "startOff", localStorage.getItem(PU_START) === "true")}</div>` : ""}<div class="pf"><div><b>Keep screen on</b><div class="small muted">While checked in. Uses more battery.</div></div>${onOff("koOn", "koOff", D.keepOn)}</div></div>
     <h3>Overdue alerts</h3><div class="card"><div class="two">${fld("odPark", "Parks (days)", String(odPark()), "numeric")}${fld("odPool", "Open pools (days)", String(D.odPool), "numeric")}</div>
     <div class="pf"><div><b>Daily alert</b></div>${onOff("ntOn", "ntOff", D.notify)}</div></div>
     <h3>Photos</h3><div class="card"><div class="pf"><div><b>Photo stamp</b></div>${onOff("stOn", "stOff", !D.stampOff)}</div></div>
@@ -1692,7 +1720,7 @@ function assetList(i) {
   return `<h3>Assets here (${here.length})</h3><div class="list">${here.map(a => { const r = rank(a), d = pos ? dist(pos.lat, pos.lon, a[6], a[7]) : -1;
     return `<div class="item"><div class="t"><div class="n">${esc(PUT.types[a[1]] || a[1])}${a[4] ? " · " + esc(a[4]) : ""}</div><div class="s">${esc((PUT.layers[a[2]] || [a[2]])[0])}${a[8] ? " · " + esc(a[8]) : ""}</div></div>${a[5] ? `<span class="pill ${r <= 0 ? "ok" : r === 1 ? "warn" : "bad"}">${esc(a[5])}</span>` : ""}<div class="dist">${fmtDist(d)}</div></div>`; }).join("")}</div>`;
 }
-function puCard() { const n = D.park.queue.length, ni = (D.park.iq || []).length; return `<div class="card"><b>ParkUniverse</b><div class="small muted">${n} check-in${n === 1 ? "" : "s"}, ${ni} issue${ni === 1 ? "" : "s"} and ${(D.park.cq || []).length} safety check${(D.park.cq || []).length === 1 ? "" : "s"} waiting to send${(D.park.tdq || []).length ? ", plus " + D.park.tdq.length + " task" + (D.park.tdq.length === 1 ? "" : "s") + " done" : ""}${(D.park.tmq || []).length ? ", " + D.park.tmq.length + " testimonial" + (D.park.tmq.length === 1 ? "" : "s") : ""}. ${D.park.puLast ? "Last sync " + ago(D.park.puLast) + "." : "Not synced yet."}</div><button class="btn full" style="margin-top:10px" data-a="pu">${ic("send")}Sync with ParkUniverse</button>${D.puAuth ? `<div class="pf"><div><b>Auto sync</b><div class="small muted">Signed in as ${esc(D.puAuth.email)}</div></div><div class="seg"><button data-a="asOn" class="${D.autoSync !== false ? "on" : ""}">On</button><button data-a="asOff" class="${D.autoSync === false ? "on" : ""}">Off</button></div></div><button class="btn ghost full" style="margin-top:6px" data-a="puOut">Sign out of ParkUniverse</button>` : ``}${heldCard()}</div>`; }
+function puCard() { const n = D.park.queue.length, ni = (D.park.iq || []).length; return `<div class="card"><b>ParkUniverse</b><div class="small muted">${n} check-in${n === 1 ? "" : "s"}, ${ni} issue${ni === 1 ? "" : "s"} and ${(D.park.cq || []).length} safety check${(D.park.cq || []).length === 1 ? "" : "s"} waiting to send${(D.park.tdq || []).length ? ", plus " + D.park.tdq.length + " task" + (D.park.tdq.length === 1 ? "" : "s") + " done" : ""}${(D.park.tmq || []).length ? ", " + D.park.tmq.length + " testimonial" + (D.park.tmq.length === 1 ? "" : "s") : ""}. ${D.park.puLast ? "Last sync " + ago(D.park.puLast) + "." : "Not synced yet."}</div><button class="btn full" style="margin-top:10px" data-a="pu">${ic("send")}Sync with ParkUniverse</button>${puCan() ? `<div class="pf"><div><b>Auto sync</b><div class="small muted">Signed in as ${esc(puShared() ? ((puShared().user || {}).email || "Park Universe") : D.puAuth.email)}</div></div><div class="seg"><button data-a="asOn" class="${D.autoSync !== false ? "on" : ""}">On</button><button data-a="asOff" class="${D.autoSync === false ? "on" : ""}">Off</button></div></div>${puShared() ? "" : `<button class="btn ghost full" style="margin-top:6px" data-a="puOut">Sign out of ParkUniverse</button>`}` : ``}${heldCard()}</div>`; }
 // Records Park Universe turned down (see puPost): kept on the phone, retried after 6 hours, or now with Try again
 function heldCard() { const L = Object.values(D.park.held || {}); if (!L.length) return "";
   return `<h3>Set aside (${L.length})</h3><div class="note">ParkUniverse turned ${L.length === 1 ? "this" : "these"} down. Nothing is lost.</div><div class="list">${L.sort((a, b) => b.at - a.at).slice(0, 20).map(h => `<div class="item"><div class="t"><div class="n">${esc(h.what || "Record")}${h.row.park ? " · " + esc(h.row.park) : ""}</div><div class="s">${esc(h.row.label || h.row.id)} · tried ${h.n}× · ${esc(h.why)}</div></div></div>`).join("")}</div><button class="btn ghost full" style="margin-top:6px" data-a="heldTry">Try again now</button>`; }
@@ -1810,7 +1838,10 @@ const A = {
   snowSave() { const v = val("vSnow").trim(); if (v && !/^\d{1,3}(\.\d+)?$/.test(v)) { toast("Snow depth: a number like 6 or 6.5", true); return; } D.park.cur.snow = v; save(); close(); toast(v ? "Snow depth " + v + " in" : "Snow depth cleared"); render(); },
   stormStart() { const t = Date.now(); D.park.storm = {id: "run-" + t.toString(36) + Math.random().toString(36).slice(2, 7), start: t, pu: ""}; save(); toast("Storm started"); render(); },
   stormEnd(e) { if (!e.target.dataset.armed) { e.target.dataset.armed = 1; e.target.textContent = "Press again to end the storm"; return; } D.park.storm = null; save(); toast("Storm ended"); render(); },
-  pu() { open(SH.pu()); }, heldTry() { D.park.retryNow = 1; save(); open(SH.pu()); },
+  async pu(e) { if (!puShared()) return open(SH.pu()); if (autoBusy) return; autoBusy = true; toast("Syncing…"); if (e && e.target) e.target.disabled = true;
+    try { toast(await puSyncNow()); } catch (x) { toast(/fetch/i.test(x.message) ? "No internet right now" : /Sign-in/i.test(x.message) ? "Sign-in expired: open the map and sign in again" : x.message, true); } autoBusy = false; render(); },
+  startOn() { try { localStorage.setItem(PU_START, "true"); } catch (e) {} toast("Park Universe opens here from now on"); render(); }, startOff() { try { localStorage.setItem(PU_START, "false"); } catch (e) {} render(); },
+  heldTry(e) { D.park.retryNow = 1; save(); A.pu(e); },
   async puGo(e) { const em = val("puE").trim(), pw = val("puP"); if (!em || !pw) { $("puMsg").textContent = "Enter email and password."; return; } D.email = em; D.stay = !!($("puStay") || {}).checked; if (!D.stay) D.puAuth = null; save(); e.target.disabled = true; $("puMsg").textContent = "Syncing…";
     try { const m = await puSync(em, pw); close(); toast(m); render(); } catch (x) { if (/^Couldn't get/.test(x.message)) { D.park.queue.length || render(); } $("puMsg").textContent = x.message && !/fetch/i.test(x.message) ? x.message : "No internet, or this page can't reach ParkUniverse."; e.target.disabled = false; } },
   autoOn() { D.auto = true; save(); render(); }, clrOn() { D.keepAfterSync = false; save(); render(); }, stOn() { D.stampOff = false; save(); render(); }, stOff() { D.stampOff = true; save(); render(); }, clrOff() { D.keepAfterSync = true; save(); render(); }, autoOff() { D.auto = false; save(); render(); },
@@ -2067,6 +2098,7 @@ document.addEventListener("change", async e => {
   if ((e.target.id === "fxCam" || e.target.id === "fxLib") && sheet && sheet.fixId) { const f = e.target.files[0]; if (!f) return; sheet.note = val("fxNote");
     const fx = D.park.open.find(o => o.id === sheet.fixId);
     try { const blob = await shrink(f, 1600, .7, D.stampOff || !fx ? null : stampText(f, fx.site, "Fixed: " + fx.issue)); sheet.photos = [{blob, url: URL.createObjectURL(blob)}]; } catch (x) { toast(x.message, true); } return drawSheet(); }
+  if (e.target.id === "scanPic") { if (e.target.files[0]) scanPic(e.target.files[0]); return; }
   if (e.target.id === "tsPer") { D.tsPer = e.target.value; save(); return render(); }
   if (e.target.id === "windMax") { D.windMax = Math.max(10, +e.target.value || 30); save(); return; }
   if (e.target.id === "mSel") { D.mSel = e.target.value; save(); return render(); }
@@ -2087,7 +2119,9 @@ setInterval(() => {
   const hc = $("holdClock"); if (hc) { const l = holdLeft(); hc.textContent = l > 0 ? mmss(l) : "Clear"; if (l <= 0 && D.pool.hold && !D.pool.hold.done) { D.pool.hold.done = true; save(); buzz([300, 150, 300]); toast("Weather hold clock is clear"); render(); } }
   document.querySelectorAll("[data-inc]").forEach(el => { const l = incLeft(+el.dataset.inc); el.textContent = mmss(l); if (l <= 0) render(); });
 }, 1000);
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if (IN_PU) { document.body.classList.add("inpu"); $("toMap").hidden = false; }
+// Inside the Android app the files are already on the phone, so no offline copy is needed there
+if (!/^\/park-universe\//.test(location.pathname) && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 // Start up step by step, so one problem never leaves a blank screen: anything that fails is shown with a fix button, and the rest still runs.
 function bootErr(where, x) { try { console.error(where, x); const m = $("main"); if (m && !m.querySelector(".boot")) m.insertAdjacentHTML("afterbegin", `<div class="card banner boot"><b>Something went wrong (${esc(where)})</b><div class="small muted">${esc(x && x.message || x)}. Your data is safe on this phone.</div><div class="grid"><button class="btn" onclick="location.reload()">Try again</button><button class="btn" onclick="ppcReset()">Reload app files</button></div></div>`); } catch (e) {} }
 for (const [n, f] of [["setup", fxInit], ["save", save], ["screen", render], ["GPS", startGps], ["alerts", alertOnce], ["QR link", hashIn]]) { try { f(); } catch (x) { bootErr(n, x); if (n === "screen") try { view = "list"; D.mode = "parks"; render(); } catch (y) {} } }
