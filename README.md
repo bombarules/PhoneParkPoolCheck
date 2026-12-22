@@ -56,3 +56,4 @@ v2.8.3: explanation text is gone from every page. Labels, live numbers, "turn on
 v2.9: also runs inside Park Universe, as its Park Check page (Work > Park Check). There it uses Park Universe's sign-in, so there is no second password, syncs by itself, has a "‹ Map" button, and can be set as the page Park Universe opens on (More > Settings > Start on this page). Scan QR falls back to taking a photo of the code when the page can't use the live camera. The normal link works as before.
 v2.9.1: Auto check-in is Off or Auto. Off (the default, and what Ask becomes) never asks "You're at…" or "Did you leave?"; check in by tapping the park. Inside Park Universe the title is Check In.
 v2.9.2: GPS check-in on the Pools side is off by default too, and switched off once on every phone. Turn it on again in the Pools settings.
+v2.9.3: Off is on the right of the Auto check-in switch, like every other switch.
