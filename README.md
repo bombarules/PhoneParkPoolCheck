@@ -58,3 +58,4 @@ v2.9.1: Auto check-in is Off or Auto. Off (the default, and what Ask becomes) ne
 v2.9.2: GPS check-in on the Pools side is off by default too, and switched off once on every phone. Turn it on again in the Pools settings.
 v2.9.3: Off is on the right of the Auto check-in switch, like every other switch.
 v2.10: snow photos. Snow depth now takes photos (camera or gallery, stamped with the date, park and depth). They go to Park Universe as a Snow report with the depth, already Done, so they show in Reports but never in the waiting list.
+v2.10.1: "Snow removal" is a choice in Report issue; it goes to Park Universe under Snow, at pools too.
