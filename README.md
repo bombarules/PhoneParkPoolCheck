@@ -57,3 +57,4 @@ v2.9: also runs inside Park Universe, as its Park Check page (Work > Park Check)
 v2.9.1: Auto check-in is Off or Auto. Off (the default, and what Ask becomes) never asks "You're at…" or "Did you leave?"; check in by tapping the park. Inside Park Universe the title is Check In.
 v2.9.2: GPS check-in on the Pools side is off by default too, and switched off once on every phone. Turn it on again in the Pools settings.
 v2.9.3: Off is on the right of the Auto check-in switch, like every other switch.
+v2.10: snow photos. Snow depth now takes photos (camera or gallery, stamped with the date, park and depth). They go to Park Universe as a Snow report with the depth, already Done, so they show in Reports but never in the waiting list.
