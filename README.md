@@ -62,3 +62,4 @@ v2.10.1: "Snow removal" is a choice in Report issue; it goes to Park Universe un
 v2.10.2: "Homeless trash" is a choice in Report issue. It goes to Park Universe under Homeless (private), at pools too, and is never an Impact photo.
 v2.10.3: a safety check that fails only on homeless trash is named "Homeless trash" in Park Universe.
 v2.10.4: the PDF report uses the whole page: each issue with its writing on top and its photos as large as they fit, from the full-size photos (all of them, not only the first).
+v2.11: "What a resident said" takes photos (camera or saved pictures, several at once). They sync to Park Universe with the testimonial. Pictures picked from the phone are not stamped, because they were not taken here and now.
